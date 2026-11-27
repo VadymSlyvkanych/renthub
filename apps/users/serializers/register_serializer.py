@@ -24,7 +24,8 @@ class RegisterSerializer(serializers.Serializer):
         return value
 
     def validate_email(self, value: str) -> str:
-        return value.strip().lower()
+        # Normalize early so the duplicate check and the response use the final form.
+        return User.objects.normalize_email(value)
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         # Run Django password validators against an unsaved user so that

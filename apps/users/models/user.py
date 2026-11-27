@@ -25,5 +25,10 @@ class User(AbstractUser):
         db_table = "users"
         ordering = ["id"]
 
+    def save(self, *args, **kwargs) -> None:
+        # Covers every write path (admin, updates), not only create_user().
+        self.email = UserManager.normalize_email(self.email)
+        super().save(*args, **kwargs)
+
     def __str__(self) -> str:
         return self.email
