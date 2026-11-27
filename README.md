@@ -27,6 +27,18 @@ paginators/`) are added only to apps that need them.
 - Lists are paginated: `?page=<n>&page_size=<n>` (max 50) →
   `{"count", "next", "previous", "results"}`.
 
+## Endpoints
+
+### Auth (`/api/v1/auth/`)
+
+| Method | Path | Access | Description |
+|---|---|---|---|
+| POST | `register/` | public | Create account: `first_name`, `last_name`, `email`, `password`, `role` |
+| POST | `login/` | public | `email` + `password` → `access`, `refresh`, `user` |
+| POST | `refresh/` | public | `refresh` → new `access` + rotated `refresh` |
+| POST | `logout/` | authenticated | Revoke the given `refresh` token |
+| GET | `me/` | authenticated | Current user |
+
 ## Local run
 
 Requires [uv](https://docs.astral.sh/uv/).
