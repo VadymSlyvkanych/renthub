@@ -36,6 +36,7 @@ class ListingSerializer(serializers.ModelSerializer):
     property_type_name = serializers.CharField(source="get_property_type_display", read_only=True)
     avg_rating = serializers.SerializerMethodField()
     reviews_count = serializers.SerializerMethodField()
+    views_count = serializers.SerializerMethodField()
 
     class Meta:
         model = Listing
@@ -50,6 +51,7 @@ class ListingSerializer(serializers.ModelSerializer):
             "is_active",
             "avg_rating",
             "reviews_count",
+            "views_count",
             "owner",
             "address",
             "created_at",
@@ -64,3 +66,6 @@ class ListingSerializer(serializers.ModelSerializer):
 
     def get_reviews_count(self, obj: Listing) -> int:
         return getattr(obj, "reviews_count", 0)
+
+    def get_views_count(self, obj: Listing) -> int:
+        return getattr(obj, "views_count", 0)

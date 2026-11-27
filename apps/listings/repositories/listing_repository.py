@@ -3,6 +3,7 @@ from typing import Any
 from django.db.models import Avg, Count, IntegerField, OuterRef, QuerySet, Subquery
 from django.db.models.functions import Coalesce
 
+from apps.analytics.models import ListingView
 from apps.listings.models import Address, Listing
 from apps.reviews.models import Review
 from apps.users.models import User
@@ -13,22 +14,30 @@ class ListingRepository:
 
     def _base_queryset(self) -> QuerySet[Listing]:
         return Listing.objects.select_related("owner", "address").annotate(
-            avg_rating=self._review_stat(Avg("rating")),
-            reviews_count=Coalesce(self._review_stat(Count("id")), 0, output_field=IntegerField()),
+            avg_rating=self._stat(Review, Avg("rating")),
+            reviews_count=self._count(Review),
+            views_count=self._count(ListingView),
         )
 
     @staticmethod
-    def _review_stat(aggregate) -> Subquery:
-        # A correlated subquery instead of a JOIN: further JOINs (e.g. views)
-        # would otherwise multiply rows and break counts/averages.
-        reviews = (
-            Review.objects.filter(listing=OuterRef("pk"))
+    def _stat(model, aggregate) -> Subquery:
+        """Aggregate over rows of `model` that belong to the listing.
+
+        A correlated subquery instead of a JOIN: joining reviews AND views would
+        multiply rows (2 reviews x 3 views = 6) and break counts and averages.
+        """
+        rows = (
+            model.objects.filter(listing=OuterRef("pk"))
             .order_by()
             .values("listing")
             .annotate(value=aggregate)
             .values("value")
         )
-        return Subquery(reviews[:1])
+        return Subquery(rows[:1])
+
+    @classmethod
+    def _count(cls, model) -> Coalesce:
+        return Coalesce(cls._stat(model, Count("id")), 0, output_field=IntegerField())
 
     def active(self) -> QuerySet[Listing]:
         return self._base_queryset().filter(is_active=True)

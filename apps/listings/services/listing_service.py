@@ -4,6 +4,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.db import transaction
 from django.db.models import ProtectedError, QuerySet
 
+from apps.analytics.services import ViewTrackingService
 from apps.listings.errors import ListingHasReservationsError, ListingNotFoundError
 from apps.listings.filters import ListingFilter
 from apps.listings.models import Listing
@@ -30,6 +31,12 @@ class ListingService:
             raise ListingNotFoundError()
         if not listing.is_active and listing.owner_id != user.pk:
             raise ListingNotFoundError()
+        return listing
+
+    def view(self, pk: int, user: User | AnonymousUser) -> Listing:
+        """Open a listing's detail page: visibility check + view recorded."""
+        listing = self.get_visible(pk, user)
+        ViewTrackingService().record_view(listing, user)
         return listing
 
     def create(self, owner: User, data: dict[str, Any]) -> Listing:

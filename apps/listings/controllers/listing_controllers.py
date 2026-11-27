@@ -59,7 +59,8 @@ class ListingDetailController(APIView):
         return listing
 
     def get(self, request: Request, pk: int) -> Response:
-        return Response(ListingSerializer(self._get_listing(request, pk)).data)
+        listing = ListingService().view(pk, request.user)
+        return Response(ListingSerializer(listing).data)
 
     def patch(self, request: Request, pk: int) -> Response:
         listing = self._get_listing(request, pk)

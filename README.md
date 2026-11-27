@@ -63,7 +63,7 @@ Query parameters of `GET /listings/` (all optional, combinable):
 | `rooms_min`, `rooms_max` | `2`, `3` | number of rooms range (inclusive) |
 | `location` | `Berlin`, `Kreuzberg`, `Bayern`, `BY` | city, district, federal state name or code |
 | `property_type` | `HOUSE,STUDIO` or repeated | one or more of `APARTMENT`, `STUDIO`, `HOUSE`, `ROOM` |
-| `ordering` | `-price` | `price`, `-price`, `created_at`, `-created_at` (default) |
+| `ordering` | `-views_count` | `price`, `-price`, `created_at`, `-created_at` (default), `views_count`, `-views_count`, `reviews_count`, `-reviews_count` |
 | `page`, `page_size` | `2`, `20` | pagination (max page size 50) |
 
 Invalid values or inverted ranges (`price_min > price_max`) return 400.
@@ -106,6 +106,15 @@ from the current status → 409 `INVALID_STATUS_TRANSITION`. `REJECTED`, `CANCEL
 Only the guest of a `CHECKED_IN` reservation can review, from the check-out day, once per
 reservation (`RATE_NOT_CHECKED_IN`, `STAY_NOT_FINISHED`, `REVIEW_ALREADY_EXISTS` → 400).
 Listings include `avg_rating` (1 decimal, `null` without reviews) and `reviews_count`.
+
+### Analytics (`/api/v1/analytics/`)
+
+| Method | Path | Access | Description |
+|---|---|---|---|
+| GET | `popular-listings/` | public | Active listings, most viewed first (paginated) |
+
+Every `GET /listings/{id}/` is recorded as a view (anonymous visitors too; the owner's own
+views are not counted). Listings include `views_count`.
 
 Request bodies must be JSON (`Content-Type: application/json`); other formats get 415.
 
