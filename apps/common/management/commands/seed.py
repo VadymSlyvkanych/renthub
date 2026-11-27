@@ -6,6 +6,7 @@
 Only touches users with emails @demo.example.com and their data.
 """
 
+import random
 from datetime import timedelta
 from decimal import Decimal
 
@@ -34,6 +35,7 @@ USERS = [
     ("tom", "Tom", "Becker", [R.RENTER]),
     ("sophie", "Sophie", "Wagner", [R.RENTER]),
     ("julia", "Julia", "Hoffmann", [R.RENTER, R.LESSOR]),
+    ("lukas", "Lukas", "Fischer", [R.LESSOR]),  # owns most generated listings
 ]
 
 LISTINGS = [
@@ -183,6 +185,84 @@ SEARCHES = [
 ]
 
 
+# ---------- generated catalog (for pagination and search) ----------
+# Deterministic (fixed seed): every run produces the same data.
+
+GENERATED_LISTINGS = 32
+GENERATOR_SEED = 2026
+
+CITIES = [
+    # state, city, base postal code, price factor, districts
+    ("BE", "Berlin", 10115, 1.10, ["Friedrichshain", "Neukölln", "Charlottenburg", "Pankow"]),
+    ("HH", "Hamburg", 20095, 1.15, ["Eimsbüttel", "St. Pauli", "Winterhude"]),
+    ("BY", "München", 80331, 1.30, ["Haidhausen", "Sendling", "Bogenhausen"]),
+    ("NW", "Köln", 50667, 1.00, ["Ehrenfeld", "Deutz", "Sülz"]),
+    ("HE", "Frankfurt am Main", 60311, 1.20, ["Sachsenhausen", "Bornheim", "Nordend"]),
+    ("BW", "Stuttgart", 70173, 1.10, ["Stuttgart-West", "Bad Cannstatt", "Degerloch"]),
+    ("NW", "Düsseldorf", 40213, 1.05, ["Bilk", "Pempelfort", "Oberkassel"]),
+    ("SN", "Leipzig", 4109, 0.85, ["Connewitz", "Gohlis", "Südvorstadt"]),
+    ("NI", "Hannover", 30159, 0.90, ["List", "Linden", "Südstadt"]),
+    ("HB", "Bremen", 28195, 0.90, ["Viertel", "Neustadt", "Schwachhausen"]),
+    ("BB", "Potsdam", 14467, 0.95, ["Babelsberg", "Bornstedt"]),
+    ("MV", "Rostock", 18055, 0.85, ["Warnemünde", "Kröpeliner-Tor-Vorstadt"]),
+]
+STREETS = [
+    "Hauptstraße",
+    "Bahnhofstraße",
+    "Lindenallee",
+    "Schillerstraße",
+    "Goethestraße",
+    "Parkstraße",
+    "Mühlenweg",
+    "Rosenstraße",
+    "Bergstraße",
+    "Gartenweg",
+]
+LISTING_TEMPLATES = {
+    # type: (title templates, rooms range, base price range)
+    "APARTMENT": (
+        ["Bright apartment in {d}", "Modern flat in {d}", "Cosy apartment near {d} park"],
+        (2, 4),
+        (60, 120),
+    ),
+    "STUDIO": (["Compact studio in {d}", "Studio with a view in {d}"], (1, 1), (40, 70)),
+    "HOUSE": (["Family house in {d}", "Townhouse in {d}"], (4, 6), (130, 220)),
+    "ROOM": (["Room in a shared flat, {d}", "Quiet room in {d}"], (1, 1), (25, 45)),
+}
+FEATURES = [
+    "balcony",
+    "garden",
+    "fireplace",
+    "rooftop terrace",
+    "fast Wi-Fi",
+    "washing machine",
+    "bike storage",
+    "quiet street",
+    "close to the U-Bahn",
+    "near the park",
+]
+GENERATED_OWNERS = ["lukas", "lukas", "max", "julia"]  # not anna: her demo scenario stays as is
+GUESTS = ["lena", "tom", "sophie"]
+REVIEW_TEXTS = {
+    5: ["Perfect stay, highly recommended!", "Everything was great.", "Wonderful host."],
+    4: ["Very nice, small details to improve.", "Good location, comfortable."],
+    3: ["Okay for the price.", "Fine, but a bit noisy."],
+    2: ["Not as described.", "Cleanliness could be better."],
+}
+RATING_WEIGHTS = [5, 5, 5, 4, 4, 4, 3, 2]
+EXTRA_SEARCHES = [
+    ("lena", "garden", 2),
+    ("tom", "close to the u-bahn", 2),
+    ("sophie", "quiet street", 3),
+    ("lena", "fireplace", 1),
+    ("tom", "family house", 2),
+    ("sophie", "rooftop terrace", 2),
+    ("lena", "studio", 2),
+    ("tom", "berlin", 3),
+    ("sophie", "münchen", 2),
+]
+
+
 def demo_email(key: str) -> str:
     return f"{key}@{DEMO_DOMAIN}"
 
@@ -207,6 +287,7 @@ class Command(BaseCommand):
         self._create_reservations(users, listings)
         self._create_views(users, listings)
         self._create_searches(users)
+        self._create_generated_catalog(users)
         self._print_summary()
 
     # ---------- delete ----------
@@ -314,12 +395,106 @@ class Command(BaseCommand):
             for _ in range(times)
         )
 
+    # ---------- generated catalog ----------
+
+    def _create_generated_catalog(self, users: dict[str, User]) -> None:
+        """32 more active listings with bookings, reviews and views.
+
+        Older than the scenario listings, so the defense scenarios stay on the
+        first page; fewer views than "Sunny loft", so it stays the most popular.
+        """
+        rng = random.Random(GENERATOR_SEED)
+        today = timezone.localdate()
+        now = timezone.now()
+        types = list(LISTING_TEMPLATES)
+        views = []
+
+        for i in range(GENERATED_LISTINGS):
+            state, city, base_zip, factor, districts = CITIES[i % len(CITIES)]
+            district = districts[(i // len(CITIES)) % len(districts)]
+            kind = types[i % len(types)]
+            titles, (rooms_min, rooms_max), (price_min, price_max) = LISTING_TEMPLATES[kind]
+            features = rng.sample(FEATURES, 2)
+            listing = Listing.objects.create(
+                owner=users[GENERATED_OWNERS[i % len(GENERATED_OWNERS)]],
+                title=rng.choice(titles).format(d=district),
+                description=f"{features[0].capitalize()}, {features[1]}. {city}, {district}.",
+                price=Decimal(round(rng.uniform(price_min, price_max) * factor)),
+                rooms=rng.randint(rooms_min, rooms_max),
+                property_type=kind,
+            )
+            Listing.objects.filter(pk=listing.pk).update(
+                created_at=now - timedelta(days=len(LISTINGS) + 1 + i, hours=rng.randint(0, 23))
+            )
+            Address.objects.create(
+                listing=listing,
+                federal_state=state,
+                city=city,
+                district=district,
+                street=f"{rng.choice(STREETS)} {rng.randint(1, 120)}",
+                postal_code=f"{base_zip + rng.randint(0, 80):05d}",
+            )
+
+            # Bookings per listing never overlap: past stays far apart, future ones later.
+            if i % 3 == 0:
+                self._generated_stay(listing, users, rng, today, start=-60 - i, review=True)
+            if i % 4 == 1:
+                self._generated_stay(listing, users, rng, today, start=-120 - i, review=True)
+            if i % 5 == 2:
+                self._generated_stay(listing, users, rng, today, start=20 + i, status=S.CONFIRMED)
+            if i % 7 == 3:
+                self._generated_stay(listing, users, rng, today, start=45 + i, status=S.PENDING)
+
+            guests = [users[key] for key in GUESTS]
+            views_count = rng.randint(0, 15)  # fewer than "Sunny loft" (25): it stays the top
+            views += [
+                ListingView(listing=listing, user=rng.choice(guests)) for _ in range(views_count)
+            ]
+
+        ListingView.objects.bulk_create(views)
+        SearchQuery.objects.bulk_create(
+            SearchQuery(user=users[user], query=query)
+            for user, query, times in EXTRA_SEARCHES
+            for _ in range(times)
+        )
+
+    @staticmethod
+    def _generated_stay(listing, users, rng, today, *, start, status=S.CHECKED_IN, review=False):
+        guest = users[rng.choice(GUESTS)]
+        start_date = today + timedelta(days=start)
+        end_date = start_date + timedelta(days=rng.randint(2, 5))
+        reservation = Reservation.objects.create(
+            listing=listing,
+            user=guest,
+            start_date=start_date,
+            end_date=end_date,
+            status=status,
+            total_price=ReservationService.calculate_total_price(listing, start_date, end_date),
+        )
+        if review:
+            rating = rng.choice(RATING_WEIGHTS)
+            Review.objects.create(
+                reservation=reservation,
+                listing=listing,
+                user=guest,
+                rating=rating,
+                comment=rng.choice(REVIEW_TEXTS[rating]),
+            )
+
     def _print_summary(self) -> None:
         self.stdout.write(self.style.SUCCESS("Demo data created."))
         self.stdout.write(f"Password for all demo users: {DEMO_PASSWORD}")
         for key, first_name, _, roles in USERS:
             self.stdout.write(f"  {demo_email(key):<28} {first_name:<8} {', '.join(roles)}")
+        listings = Listing.objects.filter(owner__email__endswith=DEMO_DOMAIN)
+        counts = {
+            "listings": listings.count(),
+            "active": listings.filter(is_active=True).count(),
+            "reservations": Reservation.objects.filter(listing__in=listings).count(),
+            "reviews": Review.objects.filter(listing__in=listings).count(),
+            "views": ListingView.objects.filter(listing__in=listings).count(),
+        }
         self.stdout.write(
-            f"{Listing.objects.filter(owner__email__endswith=DEMO_DOMAIN).count()} listings, "
-            f"{len(RESERVATIONS)} reservations, {Review.objects.count()} reviews in total."
+            "{listings} listings ({active} active), {reservations} reservations, "
+            "{reviews} reviews, {views} views.".format(**counts)
         )

@@ -252,8 +252,14 @@ async function loadResults(reset) {
     document.getElementById("results-count").textContent = `Найдено объявлений: ${data.count}`;
     more.hidden = !data.next;
   } catch (error) {
-    results.innerHTML = empty(errorText(error));
-    more.hidden = true;
+    if (reset) {
+      results.innerHTML = empty(errorText(error));
+      more.hidden = true;
+    } else {
+      // Loading the next page failed: keep what is already shown.
+      searchState.page -= 1;
+      toast(errorText(error), "error");
+    }
   }
 }
 

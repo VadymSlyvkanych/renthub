@@ -151,8 +151,10 @@ uv run python manage.py runserver
 
 ## Demo data
 
-`uv run python manage.py seed` creates demo users, listings in several German cities,
-bookings in every status, reviews, views and searches. `--reset` recreates them.
+`uv run python manage.py seed` creates demo users, 42 listings (41 active) in 14 German cities,
+bookings in every status, reviews, views and searches — enough for several pages of results
+(10 per page by default). The data is deterministic: every run creates the same set.
+`--reset` recreates it.
 Only users `@demo.example.com` and their data are touched. Password for all: `Demo-Pass-2026`.
 
 | Email | Role | Try |
@@ -163,6 +165,7 @@ Only users `@demo.example.com` and their data are touched. Password for all: `De
 | `lena@demo.example.com` | Renter | book, see active and completed bookings |
 | `tom@demo.example.com` | Renter | review the finished stay in Köln, cancel the Hamburg booking |
 | `sophie@demo.example.com` | Renter | — |
+| `lukas@demo.example.com` | Lessor | owns most generated listings, has pending bookings |
 
 ## Development
 
