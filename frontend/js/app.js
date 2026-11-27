@@ -1,0 +1,648 @@
+// RentHub demo client: hash router + screens. No framework, no build step.
+import { api, ApiError, session } from "./api.js";
+
+// ---------- constants (mirror backend choices) ----------
+
+const PROPERTY_TYPES = { APARTMENT: "Квартира", STUDIO: "Студия", HOUSE: "Дом", ROOM: "Комната" };
+const FEDERAL_STATES = {
+  BW: "Baden-Württemberg", BY: "Bayern", BE: "Berlin", BB: "Brandenburg", HB: "Bremen",
+  HH: "Hamburg", HE: "Hessen", MV: "Mecklenburg-Vorpommern", NI: "Niedersachsen",
+  NW: "Nordrhein-Westfalen", RP: "Rheinland-Pfalz", SL: "Saarland", SN: "Sachsen",
+  ST: "Sachsen-Anhalt", SH: "Schleswig-Holstein", TH: "Thüringen",
+};
+const ORDERINGS = {
+  "-created_at": "Сначала новые",
+  price: "Сначала дешёвые",
+  "-price": "Сначала дорогие",
+  "-views_count": "Популярные (просмотры)",
+  "-reviews_count": "Больше отзывов",
+};
+const STATUS_LABELS = {
+  PENDING: "Ожидает", CONFIRMED: "Подтверждена", REJECTED: "Отклонена",
+  CANCELED: "Отменена", CHECKED_IN: "Заселение",
+};
+const CANCELLATION_DEADLINE_DAYS = 2;
+const DEMO_PASSWORD = "Demo-Pass-2026";
+const DEMO_ACCOUNTS = [
+  { email: "tom@demo.example.com", name: "Tom", hint: "арендатор: отзыв, отмена" },
+  { email: "lena@demo.example.com", name: "Lena", hint: "арендатор: бронирование" },
+  { email: "anna@demo.example.com", name: "Anna", hint: "арендодатель: подтвердить бронь" },
+  { email: "julia@demo.example.com", name: "Julia", hint: "обе роли: заселить гостя" },
+];
+
+// User-friendly texts for backend error codes.
+const ERROR_MESSAGES = {
+  NETWORK_ERROR: "Нет соединения с сервером.",
+  INVALID_CREDENTIALS: "Неверный email или пароль.",
+  EMAIL_ALREADY_EXISTS: "Пользователь с таким email уже существует.",
+  THROTTLED: "Слишком много попыток. Подождите минуту.",
+  DATE_IN_PAST: "Даты не могут быть в прошлом.",
+  START_DATE_GREATER_END_DATE: "Дата выезда должна быть позже даты заезда.",
+  DATE_IS_OCCUPIED: "Эти даты уже заняты.",
+  CANNOT_BOOK_OWN_LISTING: "Нельзя бронировать своё объявление.",
+  CANT_BE_CANCELED: "Отменить можно не позже чем за 2 дня до заезда.",
+  CHECK_IN_TOO_EARLY: "Заселение возможно с дня заезда.",
+  INVALID_STATUS_TRANSITION: "Из текущего статуса так нельзя.",
+  STATUS_NOT_ALLOWED_FOR_ROLE: "Ваша роль не может поставить такой статус.",
+  RATE_NOT_CHECKED_IN: "Отзыв можно оставить только после заселения.",
+  STAY_NOT_FINISHED: "Отзыв можно оставить с дня выезда.",
+  REVIEW_ALREADY_EXISTS: "Вы уже оставили отзыв об этой поездке.",
+  LISTING_HAS_RESERVATIONS: "У объявления есть брони — его можно только скрыть.",
+  LISTING_NOT_FOUND: "Объявление не найдено.",
+  PERMISSION_DENIED: "Недостаточно прав.",
+  NOT_AUTHENTICATED: "Войдите в аккаунт.",
+};
+
+// ---------- helpers ----------
+
+const app = document.getElementById("app");
+
+const escapeHtml = (value) =>
+  String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+
+const money = (value) => `${Number(value).toLocaleString("de-DE", { minimumFractionDigits: 2 })} €`;
+
+function isoDate(date) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+const todayIso = () => isoDate(new Date());
+const addDays = (iso, days) => {
+  const date = new Date(`${iso}T00:00:00`);
+  date.setDate(date.getDate() + days);
+  return isoDate(date);
+};
+const daysBetween = (fromIso, toIso) =>
+  Math.round((new Date(`${toIso}T00:00:00`) - new Date(`${fromIso}T00:00:00`)) / 86_400_000);
+const formatDate = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString("ru-RU", { day: "numeric", month: "short", year: "numeric" });
+const stars = (rating) => (rating == null ? "нет оценок" : `★ ${rating.toFixed(1)}`);
+
+function errorText(error) {
+  if (!(error instanceof ApiError)) return "Что-то пошло не так.";
+  if (ERROR_MESSAGES[error.code]) return ERROR_MESSAGES[error.code];
+  if (error.code === "VALIDATION_ERROR" && error.detail && typeof error.detail === "object") {
+    return Object.entries(error.detail)
+      .map(([field, messages]) => `${field}: ${[].concat(messages).map((m) => (typeof m === "object" ? JSON.stringify(m) : m)).join(" ")}`)
+      .join("; ");
+  }
+  return typeof error.detail === "string" ? error.detail : error.code;
+}
+
+let toastTimer;
+function toast(message, kind = "info") {
+  const element = document.getElementById("toast");
+  element.textContent = message;
+  element.className = `toast toast--${kind} toast--visible`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => element.classList.remove("toast--visible"), 3500);
+}
+
+// Run an API action from a button: disable it while running, report the result.
+async function act(button, action, successMessage) {
+  button.disabled = true;
+  try {
+    await action();
+    if (successMessage) toast(successMessage, "success");
+    return true;
+  } catch (error) {
+    toast(errorText(error), "error");
+    return false;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+const loading = () => `<div class="loading" aria-busy="true">Загрузка…</div>`;
+const empty = (text) => `<p class="empty">${escapeHtml(text)}</p>`;
+const statusBadge = (status) => `<span class="badge badge--${status.toLowerCase()}">${STATUS_LABELS[status] ?? status}</span>`;
+
+// ---------- navigation ----------
+
+function renderNav() {
+  const user = session.user;
+  const links = [`<a href="#/">Поиск</a>`];
+  if (session.hasRole("RENTER")) links.push(`<a href="#/bookings">Мои брони</a>`);
+  if (session.hasRole("LESSOR")) {
+    links.push(`<a href="#/incoming">Входящие</a>`, `<a href="#/my-listings">Мои объявления</a>`);
+  }
+  document.getElementById("nav").innerHTML = links.join("");
+  document.getElementById("account").innerHTML = user
+    ? `<span class="account__name" title="${escapeHtml(user.email)}">${escapeHtml(user.first_name)}
+         <small>${user.roles.map((r) => (r === "LESSOR" ? "арендодатель" : "арендатор")).join(" · ")}</small></span>
+       <button class="button button--ghost" data-action="logout">Выйти</button>`
+    : `<a class="button" href="#/login">Войти</a>`;
+  highlightActiveLink();
+}
+
+function highlightActiveLink() {
+  const current = window.location.hash.split("?")[0] || "#/";
+  document.querySelectorAll("#nav a").forEach((link) => {
+    link.classList.toggle("active", link.getAttribute("href") === current);
+  });
+}
+
+document.getElementById("account").addEventListener("click", async (event) => {
+  if (event.target.closest("[data-action=logout]")) {
+    await api.logout();
+    renderNav();
+    toast("Вы вышли из аккаунта");
+    window.location.hash = "#/";
+  }
+});
+
+// ---------- screen: search ----------
+
+const searchState = { filters: { ordering: "-created_at" }, page: 1 };
+
+async function searchScreen() {
+  const f = searchState.filters;
+  app.innerHTML = `
+    <section class="hero">
+      <h1>Жильё по всей Германии</h1>
+      <form id="search-form" class="search">
+        <input name="search" type="search" placeholder="Ключевые слова: balcony, garden…" value="${escapeHtml(f.search)}">
+        <input name="location" placeholder="Город, район или земля" value="${escapeHtml(f.location)}">
+        <button class="button" type="submit">Найти</button>
+      </form>
+      <div id="popular" class="chips"></div>
+    </section>
+    <div class="layout">
+      <details class="filters card" ${window.matchMedia("(min-width: 801px)").matches ? "open" : ""}>
+        <summary>Фильтры</summary>
+        <form id="filter-form">
+          <label>Цена за ночь, €
+            <span class="range"><input name="price_min" type="number" min="0" placeholder="от" value="${escapeHtml(f.price_min)}">
+            <input name="price_max" type="number" min="0" placeholder="до" value="${escapeHtml(f.price_max)}"></span></label>
+          <label>Комнат
+            <span class="range"><input name="rooms_min" type="number" min="1" max="50" placeholder="от" value="${escapeHtml(f.rooms_min)}">
+            <input name="rooms_max" type="number" min="1" max="50" placeholder="до" value="${escapeHtml(f.rooms_max)}"></span></label>
+          <fieldset><legend>Тип жилья</legend>
+            ${Object.entries(PROPERTY_TYPES).map(([value, label]) => `
+              <label class="check"><input type="checkbox" name="property_type" value="${value}" ${f.property_type?.includes(value) ? "checked" : ""}> ${label}</label>`).join("")}
+          </fieldset>
+          <label>Сортировка
+            <select name="ordering">${Object.entries(ORDERINGS).map(([value, label]) => `<option value="${value}" ${f.ordering === value ? "selected" : ""}>${label}</option>`).join("")}</select></label>
+          <button class="button button--ghost" type="button" data-action="reset">Сбросить</button>
+        </form>
+      </details>
+      <section>
+        <p id="results-count" class="muted"></p>
+        <div id="results" class="grid">${loading()}</div>
+        <div class="more"><button id="more" class="button button--ghost" hidden>Показать ещё</button></div>
+      </section>
+    </div>`;
+
+  const searchForm = document.getElementById("search-form");
+  const filterForm = document.getElementById("filter-form");
+  const readFilters = () => {
+    const data = new FormData(filterForm);
+    return {
+      search: searchForm.search.value.trim(),
+      location: searchForm.location.value.trim(),
+      price_min: data.get("price_min"), price_max: data.get("price_max"),
+      rooms_min: data.get("rooms_min"), rooms_max: data.get("rooms_max"),
+      property_type: data.getAll("property_type"),
+      ordering: data.get("ordering"),
+    };
+  };
+  const apply = () => {
+    searchState.filters = readFilters();
+    loadResults(true);
+  };
+  searchForm.addEventListener("submit", (event) => { event.preventDefault(); apply(); });
+  filterForm.addEventListener("change", apply);
+  filterForm.querySelector("[data-action=reset]").addEventListener("click", () => {
+    searchState.filters = { ordering: "-created_at" };
+    searchScreen();
+  });
+  document.getElementById("more").addEventListener("click", () => loadResults(false));
+
+  loadPopularSearches();
+  loadResults(true);
+}
+
+async function loadPopularSearches() {
+  try {
+    const data = await api.popularSearches();
+    const box = document.getElementById("popular");
+    if (!box || !data.results.length) return;
+    box.innerHTML = `<span class="muted">Часто ищут:</span>` + data.results
+      .map((item) => `<button class="chip" data-query="${escapeHtml(item.query)}">${escapeHtml(item.query)} <small>${item.count}</small></button>`)
+      .join("");
+    box.addEventListener("click", (event) => {
+      const chip = event.target.closest("[data-query]");
+      if (!chip) return;
+      document.querySelector("#search-form [name=search]").value = chip.dataset.query;
+      document.getElementById("search-form").requestSubmit();
+    });
+  } catch {
+    /* popular searches are optional */
+  }
+}
+
+async function loadResults(reset) {
+  const results = document.getElementById("results");
+  const more = document.getElementById("more");
+  searchState.page = reset ? 1 : searchState.page + 1;
+  if (reset) results.innerHTML = loading();
+  try {
+    const data = await api.listings({ ...searchState.filters, page: searchState.page, page_size: 9 });
+    const cards = data.results.map(listingCard).join("");
+    results.innerHTML = reset ? cards || empty("Ничего не найдено. Попробуйте изменить фильтры.") : results.innerHTML + cards;
+    document.getElementById("results-count").textContent = `Найдено объявлений: ${data.count}`;
+    more.hidden = !data.next;
+  } catch (error) {
+    results.innerHTML = empty(errorText(error));
+    more.hidden = true;
+  }
+}
+
+function listingCard(listing) {
+  return `
+    <a class="card listing" href="#/listing/${listing.id}">
+      <div class="listing__type">${PROPERTY_TYPES[listing.property_type] ?? listing.property_type}${listing.is_active ? "" : ' · <span class="badge badge--rejected">скрыто</span>'}</div>
+      <h3>${escapeHtml(listing.title)}</h3>
+      <p class="muted">${escapeHtml(listing.address.city)}${listing.address.district ? `, ${escapeHtml(listing.address.district)}` : ""} · ${escapeHtml(listing.address.federal_state_name)}</p>
+      <div class="listing__meta">
+        <span>${listing.rooms} комн.</span>
+        <span>${stars(listing.avg_rating)} (${listing.reviews_count})</span>
+        <span>👁 ${listing.views_count}</span>
+      </div>
+      <div class="listing__price">${money(listing.price)} <small>/ ночь</small></div>
+    </a>`;
+}
+
+// ---------- screen: listing details ----------
+
+async function listingScreen(id) {
+  app.innerHTML = loading();
+  let listing;
+  try {
+    listing = await api.listing(id);
+  } catch (error) {
+    app.innerHTML = empty(errorText(error));
+    return;
+  }
+  const user = session.user;
+  const isOwner = user && user.id === listing.owner.id;
+  const canBook = session.hasRole("RENTER") && !isOwner && listing.is_active;
+
+  app.innerHTML = `
+    <a href="#/" class="back">← К поиску</a>
+    <div class="layout layout--detail">
+      <article class="card">
+        <div class="listing__type">${PROPERTY_TYPES[listing.property_type]} · ${listing.rooms} комн.</div>
+        <h1>${escapeHtml(listing.title)}</h1>
+        <p class="muted">${escapeHtml(listing.address.street)}, ${escapeHtml(listing.address.postal_code)} ${escapeHtml(listing.address.city)} · ${escapeHtml(listing.address.federal_state_name)}</p>
+        <p>${escapeHtml(listing.description)}</p>
+        <div class="listing__meta">
+          <span>${stars(listing.avg_rating)} · отзывов: ${listing.reviews_count}</span>
+          <span>👁 просмотров: ${listing.views_count}</span>
+          <span>Хозяин: ${escapeHtml(listing.owner.first_name)}</span>
+        </div>
+        <h2>Отзывы</h2>
+        <div id="reviews">${loading()}</div>
+      </article>
+      <aside class="card booking">
+        <div class="listing__price">${money(listing.price)} <small>/ ночь</small></div>
+        ${isOwner ? ownerPanel(listing) : canBook ? bookingForm() : `<p class="muted">${user ? "Бронировать могут арендаторы." : '<a href="#/login">Войдите</a>, чтобы забронировать.'}</p>`}
+      </aside>
+    </div>`;
+
+  loadReviews(listing.id);
+  if (canBook) bindBookingForm(listing);
+  if (isOwner) bindOwnerPanel(listing);
+}
+
+function bookingForm() {
+  const start = addDays(todayIso(), 7);
+  return `
+    <form id="booking-form" class="stack">
+      <label>Заезд <input name="start_date" type="date" min="${todayIso()}" value="${start}" required></label>
+      <label>Выезд <input name="end_date" type="date" min="${addDays(todayIso(), 1)}" value="${addDays(start, 3)}" required></label>
+      <p id="booking-total" class="total"></p>
+      <button class="button" type="submit">Забронировать</button>
+    </form>`;
+}
+
+function bindBookingForm(listing) {
+  const form = document.getElementById("booking-form");
+  const total = document.getElementById("booking-total");
+  const updateTotal = () => {
+    const nights = daysBetween(form.start_date.value, form.end_date.value);
+    total.textContent = nights > 0 ? `${nights} ноч. × ${money(listing.price)} = ${money(nights * Number(listing.price))}` : "Выберите даты";
+  };
+  form.addEventListener("input", updateTotal);
+  updateTotal();
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const ok = await act(
+      form.querySelector("button"),
+      () => api.book({ listing_id: listing.id, start_date: form.start_date.value, end_date: form.end_date.value }),
+      "Бронь создана и ждёт подтверждения хозяина",
+    );
+    if (ok) window.location.hash = "#/bookings";
+  });
+}
+
+function ownerPanel(listing) {
+  return `
+    <p>Это ваше объявление.</p>
+    <p>Статус: ${listing.is_active ? "показывается в поиске" : '<span class="badge badge--rejected">скрыто</span>'}</p>
+    <button class="button button--ghost" data-action="toggle">${listing.is_active ? "Скрыть" : "Показать"}</button>`;
+}
+
+function bindOwnerPanel(listing) {
+  const button = document.querySelector("[data-action=toggle]");
+  button.addEventListener("click", async () => {
+    if (await act(button, () => api.setAvailability(listing.id, !listing.is_active), listing.is_active ? "Объявление скрыто" : "Объявление снова в поиске")) {
+      listingScreen(listing.id);
+    }
+  });
+}
+
+async function loadReviews(listingId) {
+  const box = document.getElementById("reviews");
+  try {
+    const data = await api.reviews(listingId);
+    box.innerHTML = data.results.length
+      ? data.results.map((review) => `
+          <div class="review">
+            <div><strong>${escapeHtml(review.author.first_name)}</strong> <span class="stars">${"★".repeat(review.rating)}${"☆".repeat(5 - review.rating)}</span>
+              <small class="muted">${new Date(review.created_at).toLocaleDateString("ru-RU")}</small></div>
+            <p>${escapeHtml(review.comment)}</p>
+          </div>`).join("")
+      : empty("Пока нет отзывов.");
+  } catch (error) {
+    box.innerHTML = empty(errorText(error));
+  }
+}
+
+// ---------- screen: login / register ----------
+
+function loginScreen() {
+  app.innerHTML = `
+    <div class="auth">
+      <section class="card">
+        <h2>Вход</h2>
+        <form id="login-form" class="stack">
+          <label>Email <input name="email" type="email" required autocomplete="username"></label>
+          <label>Пароль <input name="password" type="password" required autocomplete="current-password"></label>
+          <button class="button" type="submit">Войти</button>
+        </form>
+        <h3>Демо-аккаунты</h3>
+        <div class="demo">
+          ${DEMO_ACCOUNTS.map((account) => `
+            <button class="demo__account" data-email="${account.email}">
+              <strong>${account.name}</strong><small>${account.hint}</small></button>`).join("")}
+        </div>
+        <p class="muted small">Демо-данные: <code>uv run python manage.py seed</code></p>
+      </section>
+      <section class="card">
+        <h2>Регистрация</h2>
+        <form id="register-form" class="stack">
+          <label>Имя <input name="first_name" required></label>
+          <label>Email <input name="email" type="email" required autocomplete="email"></label>
+          <label>Пароль <input name="password" type="password" required minlength="8" autocomplete="new-password"></label>
+          <label>Роль
+            <select name="role"><option value="RENTER">Арендатор — снимаю жильё</option><option value="LESSOR">Арендодатель — сдаю жильё</option></select></label>
+          <button class="button" type="submit">Создать аккаунт</button>
+        </form>
+      </section>
+    </div>`;
+
+  const login = async (button, email, password) => {
+    if (await act(button, () => api.login(email, password))) {
+      renderNav();
+      toast(`Добро пожаловать, ${session.user.first_name}!`, "success");
+      window.location.hash = session.hasRole("LESSOR") && !session.hasRole("RENTER") ? "#/incoming" : "#/";
+    }
+  };
+  const loginForm = document.getElementById("login-form");
+  loginForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    login(loginForm.querySelector("button"), loginForm.email.value, loginForm.password.value);
+  });
+  document.querySelector(".demo").addEventListener("click", (event) => {
+    const account = event.target.closest("[data-email]");
+    if (account) login(account, account.dataset.email, DEMO_PASSWORD);
+  });
+  const registerForm = document.getElementById("register-form");
+  registerForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const payload = Object.fromEntries(new FormData(registerForm));
+    const button = registerForm.querySelector("button");
+    if (await act(button, () => api.register(payload), "Аккаунт создан")) {
+      await login(button, payload.email, payload.password);
+    }
+  });
+}
+
+// ---------- screen: my bookings (renter) ----------
+
+async function bookingsScreen(state = "active") {
+  app.innerHTML = `
+    <h1>Мои брони</h1>
+    <div class="tabs">
+      <a href="#/bookings?state=active" class="${state === "active" ? "active" : ""}">Активные</a>
+      <a href="#/bookings?state=completed" class="${state === "completed" ? "active" : ""}">Завершённые</a>
+    </div>
+    <div id="bookings" class="list">${loading()}</div>`;
+  const box = document.getElementById("bookings");
+  try {
+    const data = await api.myBookings({ state, page_size: 50 });
+    box.innerHTML = data.results.length ? data.results.map(renterBookingCard).join("") : empty("Броней пока нет.");
+  } catch (error) {
+    box.innerHTML = empty(errorText(error));
+    return;
+  }
+  box.addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-action=cancel]");
+    if (button && confirm("Отменить бронь?")) {
+      if (await act(button, () => api.setBookingStatus(button.dataset.id, "CANCELED"), "Бронь отменена")) bookingsScreen(state);
+    }
+  });
+  box.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.target;
+    const ok = await act(
+      form.querySelector("button"),
+      () => api.createReview({ reservation_id: Number(form.dataset.id), rating: Number(form.rating.value), comment: form.comment.value }),
+      "Спасибо за отзыв!",
+    );
+    if (ok) form.outerHTML = `<p class="muted">Отзыв отправлен ✓</p>`;
+  });
+}
+
+function renterBookingCard(booking) {
+  const today = todayIso();
+  const canCancel = ["PENDING", "CONFIRMED"].includes(booking.status) && daysBetween(today, booking.start_date) >= CANCELLATION_DEADLINE_DAYS;
+  const canReview = booking.status === "CHECKED_IN" && booking.end_date <= today && !booking.has_review;
+  return `
+    <div class="card booking-card">
+      ${bookingSummary(booking)}
+      <div class="actions">
+        ${canCancel ? `<button class="button button--danger" data-action="cancel" data-id="${booking.id}">Отменить</button>` : ""}
+      </div>
+      ${booking.has_review ? `<p class="muted">Отзыв оставлен ✓</p>` : ""}
+      ${canReview ? `
+        <form class="review-form" data-id="${booking.id}">
+          <label>Оценка <select name="rating">${[5, 4, 3, 2, 1].map((n) => `<option value="${n}">${"★".repeat(n)}</option>`).join("")}</select></label>
+          <input name="comment" placeholder="Как вам поездка?" required maxlength="2000">
+          <button class="button" type="submit">Оставить отзыв</button>
+        </form>` : ""}
+    </div>`;
+}
+
+function bookingSummary(booking, { showGuest = false } = {}) {
+  return `
+    <div class="booking-card__head">
+      <a href="#/listing/${booking.listing.id}"><strong>${escapeHtml(booking.listing.title)}</strong></a>
+      ${statusBadge(booking.status)}
+    </div>
+    <p class="muted">${formatDate(booking.start_date)} → ${formatDate(booking.end_date)} · ${booking.nights} ноч. · ${money(booking.total_price)}
+      ${showGuest ? ` · гость: <strong>${escapeHtml(booking.guest.first_name)}</strong>` : ""}</p>`;
+}
+
+// ---------- screen: incoming bookings (lessor) ----------
+
+async function incomingScreen(status = "") {
+  app.innerHTML = `
+    <h1>Входящие брони</h1>
+    <div class="tabs">
+      ${[["", "Все"], ["PENDING", "Ожидают"], ["CONFIRMED", "Подтверждённые"], ["CHECKED_IN", "Заселение"]]
+        .map(([value, label]) => `<a href="#/incoming${value ? `?status=${value}` : ""}" class="${status === value ? "active" : ""}">${label}</a>`).join("")}
+    </div>
+    <div id="incoming" class="list">${loading()}</div>`;
+  const box = document.getElementById("incoming");
+  try {
+    const data = await api.incoming({ status, page_size: 50 });
+    box.innerHTML = data.results.length ? data.results.map(lessorBookingCard).join("") : empty("Броней нет.");
+  } catch (error) {
+    box.innerHTML = empty(errorText(error));
+    return;
+  }
+  box.addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-status]");
+    if (!button) return;
+    const messages = { CONFIRMED: "Бронь подтверждена", REJECTED: "Бронь отклонена", CHECKED_IN: "Гость заселён" };
+    if (await act(button, () => api.setBookingStatus(button.dataset.id, button.dataset.status), messages[button.dataset.status])) {
+      incomingScreen(status);
+    }
+  });
+}
+
+function lessorBookingCard(booking) {
+  const actions = [];
+  if (booking.status === "PENDING") {
+    actions.push(`<button class="button" data-id="${booking.id}" data-status="CONFIRMED">Подтвердить</button>`);
+    actions.push(`<button class="button button--danger" data-id="${booking.id}" data-status="REJECTED">Отклонить</button>`);
+  }
+  if (booking.status === "CONFIRMED" && booking.start_date <= todayIso()) {
+    actions.push(`<button class="button" data-id="${booking.id}" data-status="CHECKED_IN">Заселить</button>`);
+  }
+  return `<div class="card booking-card">${bookingSummary(booking, { showGuest: true })}<div class="actions">${actions.join("")}</div></div>`;
+}
+
+// ---------- screen: my listings + create (lessor) ----------
+
+async function myListingsScreen() {
+  app.innerHTML = `
+    <div class="title-row"><h1>Мои объявления</h1><a class="button" href="#/new-listing">+ Новое объявление</a></div>
+    <div id="mine" class="grid">${loading()}</div>`;
+  const box = document.getElementById("mine");
+  try {
+    const data = await api.myListings({ page_size: 50 });
+    box.innerHTML = data.results.length ? data.results.map(listingCard).join("") : empty("У вас пока нет объявлений.");
+  } catch (error) {
+    box.innerHTML = empty(errorText(error));
+  }
+}
+
+function newListingScreen() {
+  app.innerHTML = `
+    <a href="#/my-listings" class="back">← Мои объявления</a>
+    <form id="listing-form" class="card stack narrow">
+      <h1>Новое объявление</h1>
+      <label>Заголовок <input name="title" required maxlength="200"></label>
+      <label>Описание <textarea name="description" rows="4" required></textarea></label>
+      <div class="row">
+        <label>Цена за ночь, € <input name="price" type="number" min="0.01" step="0.01" required></label>
+        <label>Комнат <input name="rooms" type="number" min="1" max="50" value="1" required></label>
+        <label>Тип <select name="property_type">${Object.entries(PROPERTY_TYPES).map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select></label>
+      </div>
+      <div class="row">
+        <label>Земля <select name="federal_state">${Object.entries(FEDERAL_STATES).map(([v, l]) => `<option value="${v}" ${v === "BE" ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+        <label>Город <input name="city" required></label>
+        <label>Район <input name="district"></label>
+      </div>
+      <div class="row">
+        <label>Улица и дом <input name="street" required></label>
+        <label>Индекс <input name="postal_code" required pattern="\\d{5}" title="5 цифр"></label>
+      </div>
+      <button class="button" type="submit">Опубликовать</button>
+    </form>`;
+  const form = document.getElementById("listing-form");
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const d = Object.fromEntries(new FormData(form));
+    let created;
+    const ok = await act(form.querySelector("button[type=submit]"), async () => {
+      created = await api.createListing({
+        title: d.title, description: d.description, price: d.price, rooms: Number(d.rooms),
+        property_type: d.property_type,
+        address: { federal_state: d.federal_state, city: d.city, district: d.district, street: d.street, postal_code: d.postal_code },
+      });
+    }, "Объявление опубликовано");
+    if (ok) window.location.hash = `#/listing/${created.id}`;
+  });
+}
+
+// ---------- router ----------
+
+const routes = [
+  [/^#\/?$/, () => searchScreen()],
+  [/^#\/listing\/(\d+)$/, (id) => listingScreen(id)],
+  [/^#\/login$/, () => loginScreen()],
+  [/^#\/bookings$/, (_, params) => requireRole("RENTER", () => bookingsScreen(params.get("state") || "active"))],
+  [/^#\/incoming$/, (_, params) => requireRole("LESSOR", () => incomingScreen(params.get("status") || ""))],
+  [/^#\/my-listings$/, () => requireRole("LESSOR", myListingsScreen)],
+  [/^#\/new-listing$/, () => requireRole("LESSOR", newListingScreen)],
+];
+
+function requireRole(role, screen) {
+  if (!session.user) {
+    toast("Войдите в аккаунт");
+    window.location.hash = "#/login";
+    return;
+  }
+  if (!session.hasRole(role)) {
+    app.innerHTML = empty("Этот раздел недоступен для вашей роли.");
+    return;
+  }
+  screen();
+}
+
+function route() {
+  const [path, queryString] = (window.location.hash || "#/").split("?");
+  const params = new URLSearchParams(queryString);
+  highlightActiveLink();
+  window.scrollTo(0, 0);
+  for (const [pattern, handler] of routes) {
+    const match = path.match(pattern);
+    if (match) return handler(match[1], params);
+  }
+  app.innerHTML = empty("Страница не найдена.");
+}
+
+window.addEventListener("hashchange", route);
+renderNav();
+route();
+
+// ---------- PWA: offline shell ----------
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/app/sw.js", { scope: "/app/" }).catch(() => {});
+}
+window.addEventListener("offline", () => toast("Нет сети — показана сохранённая версия", "error"));
+window.addEventListener("online", () => toast("Соединение восстановлено", "success"));

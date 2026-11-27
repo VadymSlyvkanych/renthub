@@ -14,11 +14,23 @@ apps/
   reservations/    # bookings and status transitions
   reviews/         # ratings and reviews
   analytics/       # search history, listing views, popularity
+frontend/          # PWA demo client served at /app/
 ```
 
 Every app has the same core layers: `models/ serializers/ repositories/ services/
 controllers/ tests/ urls.py`. Optional layers (`choices/ constants/ errors/ filters/
 paginators/`) are added only to apps that need them.
+
+## Demo client (PWA)
+
+A small installable web app that uses the API: **http://localhost:8000/app/** (`/` redirects there).
+Search with filters, listing page with reviews and booking, my bookings (cancel, review),
+incoming bookings for lessors (confirm, reject, check in), my listings (create, hide/show).
+The login page has one-click buttons for the demo accounts (run `seed` first).
+
+- Plain HTML/CSS/JavaScript in `frontend/` — no build step, no Node.js.
+- Served by Django from the same origin as the API (no CORS).
+- PWA: manifest + service worker (offline app shell; API responses are never cached).
 
 ## API conventions
 

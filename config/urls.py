@@ -1,6 +1,9 @@
 from django.contrib import admin
-from django.urls import include, path
+from django.urls import include, path, re_path
+from django.views.generic import RedirectView
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
+
+from config.frontend import frontend
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -8,6 +11,10 @@ urlpatterns = [
     # OpenAPI schema + Swagger UI
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
+    # PWA demo client
+    path("", RedirectView.as_view(url="/app/", permanent=False)),
+    path("app/", frontend, name="frontend"),
+    re_path(r"^app/(?P<path>.+)$", frontend),
 ]
 
 # JSON instead of HTML for unknown /api/ URLs (active when DEBUG=False).

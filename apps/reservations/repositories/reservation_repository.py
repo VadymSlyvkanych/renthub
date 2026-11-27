@@ -1,7 +1,7 @@
 from datetime import date
 from decimal import Decimal
 
-from django.db.models import Case, IntegerField, QuerySet, Value, When
+from django.db.models import Case, Exists, IntegerField, OuterRef, QuerySet, Value, When
 
 from apps.listings.models import Listing
 from apps.reservations.constants.reservation_constants import (
@@ -10,6 +10,7 @@ from apps.reservations.constants.reservation_constants import (
     NON_BLOCKING_STATUSES,
 )
 from apps.reservations.models import Reservation
+from apps.reviews.models import Review
 from apps.users.models import User
 
 
@@ -54,7 +55,10 @@ class ReservationRepository:
         )
 
     def _base_queryset(self) -> QuerySet[Reservation]:
-        return Reservation.objects.select_related("listing", "user")
+        # has_review: computed in the same query (EXISTS), lets clients hide the review form.
+        return Reservation.objects.select_related("listing", "user").annotate(
+            has_review=Exists(Review.objects.filter(reservation=OuterRef("pk")))
+        )
 
     def get_by_id(self, pk: int) -> Reservation | None:
         return self._base_queryset().filter(pk=pk).first()

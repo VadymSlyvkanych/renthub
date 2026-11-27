@@ -44,6 +44,7 @@ class ReservationSerializer(serializers.ModelSerializer):
     guest = ReservationGuestSerializer(source="user", read_only=True)
     nights = serializers.IntegerField(read_only=True)
     status_name = serializers.CharField(source="get_status_display", read_only=True)
+    has_review = serializers.SerializerMethodField()
 
     class Meta:
         model = Reservation
@@ -57,7 +58,12 @@ class ReservationSerializer(serializers.ModelSerializer):
             "total_price",
             "status",
             "status_name",
+            "has_review",
             "created_at",
             "updated_at",
         ]
         read_only_fields = fields
+
+    def get_has_review(self, obj: Reservation) -> bool:
+        # Annotated by ReservationRepository; a just-created reservation has no review.
+        return bool(getattr(obj, "has_review", False))
