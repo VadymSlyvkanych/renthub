@@ -1,12 +1,15 @@
 """Shared pytest fixtures for all apps."""
 
 from collections.abc import Callable, Iterable
+from decimal import Decimal
 from itertools import count
 
 import pytest
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from apps.listings.choices import FederalState, PropertyType
+from apps.listings.models import Address, Listing
 from apps.users.choices import RoleChoices
 from apps.users.models import User
 from apps.users.repositories import UserRepository
@@ -55,5 +58,35 @@ def auth_client_factory() -> Callable[[User], APIClient]:
         token = RefreshToken.for_user(user).access_token
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
         return client
+
+    return create
+
+
+@pytest.fixture
+def listing_factory(user_factory) -> Callable[..., Listing]:
+    """Create a listing with an address. Owner defaults to a new lessor.
+
+    Address fields can be overridden with the `address` dict.
+    """
+
+    def create(*, owner: User | None = None, address: dict | None = None, **fields) -> Listing:
+        owner = owner or user_factory(roles=[RoleChoices.LESSOR])
+        fields.setdefault("title", "Bright apartment near the park")
+        fields.setdefault("description", "Quiet area, close to public transport.")
+        fields.setdefault("price", Decimal("80.00"))
+        fields.setdefault("rooms", 2)
+        fields.setdefault("property_type", PropertyType.APARTMENT)
+        listing = Listing.objects.create(owner=owner, **fields)
+
+        address_fields = {
+            "federal_state": FederalState.BERLIN,
+            "city": "Berlin",
+            "district": "Mitte",
+            "street": "Invalidenstraße 10",
+            "postal_code": "10115",
+            **(address or {}),
+        }
+        Address.objects.create(listing=listing, **address_fields)
+        return listing
 
     return create
