@@ -8,6 +8,7 @@ from apps.common.paginators import paginated_response
 from apps.common.permissions import HasPermission, IsOwner
 from apps.listings.serializers import (
     ListingAvailabilitySerializer,
+    ListingFilterSerializer,
     ListingSerializer,
     ListingWriteSerializer,
 )
@@ -19,7 +20,7 @@ CAN_DELETE = HasPermission("listings.delete_listing")
 
 
 class ListingListCreateController(APIView):
-    """GET /api/v1/listings/  - public list of active listings
+    """GET /api/v1/listings/  - public list of active listings with search/filters/ordering
     POST /api/v1/listings/ - create a listing (Lessor group)"""
 
     def get_permissions(self) -> list[BasePermission]:
@@ -28,7 +29,9 @@ class ListingListCreateController(APIView):
         return [AllowAny()]
 
     def get(self, request: Request) -> Response:
-        listings = ListingService().list_public()
+        filters = ListingFilterSerializer.from_query_params(request.query_params)
+        filters.is_valid(raise_exception=True)
+        listings = ListingService().list_public(filters.validated_data)
         return paginated_response(request, listings, ListingSerializer, view=self)
 
     def post(self, request: Request) -> Response:

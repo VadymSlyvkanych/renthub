@@ -5,6 +5,7 @@ from django.db import transaction
 from django.db.models import QuerySet
 
 from apps.listings.errors import ListingNotFoundError
+from apps.listings.filters import ListingFilter
 from apps.listings.models import Listing
 from apps.listings.repositories import ListingRepository
 from apps.users.models import User
@@ -14,9 +15,9 @@ class ListingService:
     def __init__(self, repository: ListingRepository | None = None) -> None:
         self.repository = repository or ListingRepository()
 
-    def list_public(self) -> QuerySet[Listing]:
-        """Listings everyone can see: active only."""
-        return self.repository.active()
+    def list_public(self, filters: dict[str, Any] | None = None) -> QuerySet[Listing]:
+        """Listings everyone can see (active only), searched, filtered and ordered."""
+        return ListingFilter().apply(self.repository.active(), filters or {})
 
     def list_for_owner(self, owner: User) -> QuerySet[Listing]:
         """All listings of the owner, including hidden ones."""

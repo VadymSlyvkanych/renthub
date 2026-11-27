@@ -54,6 +54,20 @@ default `RENTER`); a user can hold both, the second one is added in the admin.
 | DELETE | `{id}/` | owner | Delete listing and its address |
 | PATCH | `{id}/availability/` | owner | `{"is_active": true\|false}` — show/hide |
 
+Query parameters of `GET /listings/` (all optional, combinable):
+
+| Parameter | Example | Meaning |
+|---|---|---|
+| `search` | `balcony berlin` | every word must appear in the title or description |
+| `price_min`, `price_max` | `50`, `120.50` | price per night range (inclusive) |
+| `rooms_min`, `rooms_max` | `2`, `3` | number of rooms range (inclusive) |
+| `location` | `Berlin`, `Kreuzberg`, `Bayern`, `BY` | city, district, federal state name or code |
+| `property_type` | `HOUSE,STUDIO` or repeated | one or more of `APARTMENT`, `STUDIO`, `HOUSE`, `ROOM` |
+| `ordering` | `-price` | `price`, `-price`, `created_at`, `-created_at` (default) |
+| `page`, `page_size` | `2`, `20` | pagination (max page size 50) |
+
+Invalid values or inverted ranges (`price_min > price_max`) return 400.
+
 Request bodies must be JSON (`Content-Type: application/json`); other formats get 415.
 
 ## Local run
