@@ -2,6 +2,7 @@ from rest_framework import serializers
 
 from apps.listings.models import Listing
 from apps.listings.serializers.address_serializer import AddressSerializer
+from apps.reviews.constants.review_constants import AVG_RATING_DECIMALS
 
 
 class ListingWriteSerializer(serializers.ModelSerializer):
@@ -33,6 +34,8 @@ class ListingSerializer(serializers.ModelSerializer):
     owner = ListingOwnerSerializer(read_only=True)
     address = AddressSerializer(read_only=True)
     property_type_name = serializers.CharField(source="get_property_type_display", read_only=True)
+    avg_rating = serializers.SerializerMethodField()
+    reviews_count = serializers.SerializerMethodField()
 
     class Meta:
         model = Listing
@@ -45,9 +48,19 @@ class ListingSerializer(serializers.ModelSerializer):
             "property_type",
             "property_type_name",
             "is_active",
+            "avg_rating",
+            "reviews_count",
             "owner",
             "address",
             "created_at",
             "updated_at",
         ]
         read_only_fields = fields
+
+    # Annotated by ListingRepository; a just-created listing has no annotations yet.
+    def get_avg_rating(self, obj: Listing) -> float | None:
+        value = getattr(obj, "avg_rating", None)
+        return None if value is None else round(float(value), AVG_RATING_DECIMALS)
+
+    def get_reviews_count(self, obj: Listing) -> int:
+        return getattr(obj, "reviews_count", 0)

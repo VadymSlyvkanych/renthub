@@ -96,6 +96,17 @@ from the current status → 409 `INVALID_STATUS_TRANSITION`. `REJECTED`, `CANCEL
   `LISTING_NOT_FOUND` (404), `DATE_IS_OCCUPIED` (409).
 - A listing that has reservations cannot be deleted (409 `LISTING_HAS_RESERVATIONS`) — hide it.
 
+### Reviews (`/api/v1/reviews/`)
+
+| Method | Path | Access | Description |
+|---|---|---|---|
+| GET | `?listing_id=<id>` | public | Reviews of a listing, newest first (paginated) |
+| POST | `` | Renter group | `reservation_id`, `rating` (1–5), `comment` |
+
+Only the guest of a `CHECKED_IN` reservation can review, from the check-out day, once per
+reservation (`RATE_NOT_CHECKED_IN`, `STAY_NOT_FINISHED`, `REVIEW_ALREADY_EXISTS` → 400).
+Listings include `avg_rating` (1 decimal, `null` without reviews) and `reviews_count`.
+
 Request bodies must be JSON (`Content-Type: application/json`); other formats get 415.
 
 ## Local run

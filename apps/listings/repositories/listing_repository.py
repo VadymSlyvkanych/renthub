@@ -1,8 +1,10 @@
 from typing import Any
 
-from django.db.models import QuerySet
+from django.db.models import Avg, Count, IntegerField, OuterRef, QuerySet, Subquery
+from django.db.models.functions import Coalesce
 
 from apps.listings.models import Address, Listing
+from apps.reviews.models import Review
 from apps.users.models import User
 
 
@@ -10,7 +12,23 @@ class ListingRepository:
     """Database access for listings. Receives already validated data only."""
 
     def _base_queryset(self) -> QuerySet[Listing]:
-        return Listing.objects.select_related("owner", "address")
+        return Listing.objects.select_related("owner", "address").annotate(
+            avg_rating=self._review_stat(Avg("rating")),
+            reviews_count=Coalesce(self._review_stat(Count("id")), 0, output_field=IntegerField()),
+        )
+
+    @staticmethod
+    def _review_stat(aggregate) -> Subquery:
+        # A correlated subquery instead of a JOIN: further JOINs (e.g. views)
+        # would otherwise multiply rows and break counts/averages.
+        reviews = (
+            Review.objects.filter(listing=OuterRef("pk"))
+            .order_by()
+            .values("listing")
+            .annotate(value=aggregate)
+            .values("value")
+        )
+        return Subquery(reviews[:1])
 
     def active(self) -> QuerySet[Listing]:
         return self._base_queryset().filter(is_active=True)
