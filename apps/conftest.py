@@ -6,6 +6,7 @@ from decimal import Decimal
 from itertools import count
 
 import pytest
+from django.core.cache import cache
 from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -29,6 +30,12 @@ def _fast_password_hashing(settings) -> None:
     Only affects tests; production keeps Django's default secure hashers.
     """
     settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+
+
+@pytest.fixture(autouse=True)
+def _clear_cache() -> None:
+    """Rate-limit counters are stored in the cache; start every test from zero."""
+    cache.clear()
 
 
 @pytest.fixture

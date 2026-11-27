@@ -1,0 +1,1 @@
+AUTH_THROTTLE_SCOPE = "auth"  # rate configured in REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]

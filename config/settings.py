@@ -123,6 +123,8 @@ REST_FRAMEWORK = {
     # e.g. silently hide a listing on an empty PATCH /availability/ request.
     "DEFAULT_PARSER_CLASSES": ("rest_framework.parsers.JSONParser",),
     "TEST_REQUEST_DEFAULT_FORMAT": "json",
+    # Brute-force protection for login/registration (per client IP).
+    "DEFAULT_THROTTLE_RATES": {"auth": env("AUTH_THROTTLE_RATE", default="10/minute")},
     "EXCEPTION_HANDLER": "apps.common.errors.handler.api_exception_handler",
 }
 
