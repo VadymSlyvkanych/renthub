@@ -15,7 +15,7 @@ FRONTEND_DIR = settings.BASE_DIR / "frontend"
 def frontend(request: HttpRequest, path: str = "") -> HttpResponse:
     # serve() normalizes the path and refuses to leave FRONTEND_DIR.
     response = serve(request, path or "index.html", document_root=FRONTEND_DIR)
-    if path in ("", "index.html", "sw.js"):
-        # Always revalidate the entry points so a new version is picked up.
-        response["Cache-Control"] = "no-cache"
+    # Always revalidate with the server (cheap 304 via Last-Modified when unchanged),
+    # otherwise the browser may keep an old app.js/styles.css after an update.
+    response["Cache-Control"] = "no-cache"
     return response

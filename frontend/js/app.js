@@ -28,6 +28,7 @@ const DEMO_ACCOUNTS = [
   { email: "lena@demo.example.com", name: "Lena", hint: "арендатор: бронирование" },
   { email: "anna@demo.example.com", name: "Anna", hint: "арендодатель: подтвердить бронь" },
   { email: "julia@demo.example.com", name: "Julia", hint: "обе роли: заселить гостя" },
+  { email: "lukas@demo.example.com", name: "Lukas", hint: "арендодатель: много объявлений" },
 ];
 
 // User-friendly texts for backend error codes.

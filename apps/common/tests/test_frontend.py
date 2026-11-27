@@ -37,6 +37,7 @@ def test_assets_are_served(client, path, content_type):
 
     assert response.status_code == 200
     assert response["Content-Type"].startswith(content_type)
+    assert response["Cache-Control"] == "no-cache"  # updates are picked up immediately
 
 
 def test_manifest_is_installable(client):

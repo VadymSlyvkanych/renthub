@@ -1,6 +1,6 @@
 // Service worker: caches the app shell so the app opens offline / installs as a PWA.
 // API responses are never cached: bookings and availability must always be live.
-const CACHE = "renthub-shell-v1";
+const CACHE = "renthub-shell-v2";
 const SHELL = [
   "/app/",
   "/app/css/styles.css",
