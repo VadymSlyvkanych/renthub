@@ -22,6 +22,7 @@ paginators/`) are added only to apps that need them.
 
 ## API conventions
 
+- Interactive docs: **Swagger UI at `/api/docs/`** (click *Authorize* and paste an access token).
 - Base URL: `/api/v1/`. Auth: `Authorization: Bearer <access_token>`.
 - Errors: `{"error": "<CODE>", "detail": ...}` with a matching HTTP status.
 - Lists are paginated: `?page=<n>&page_size=<n>` (max 50) →
@@ -150,7 +151,8 @@ cp .env.example .env
 docker compose up --build
 ```
 
-API: http://localhost:8000/api/v1/, admin: http://localhost:8000/admin/
+API: http://localhost:8000/api/v1/, admin: http://localhost:8000/admin/,
+Swagger UI: http://localhost:8000/api/docs/ (OpenAPI schema: `/api/schema/`)
 
 ## Deploy to AWS EC2
 

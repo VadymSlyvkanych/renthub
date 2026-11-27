@@ -1,8 +1,10 @@
+from drf_spectacular.utils import extend_schema
 from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.common.openapi import PAGINATION_PARAMETERS, paginated
 from apps.common.paginators import paginated_response
 from apps.listings.constants.filter_constants import ORDER_VIEWS_DESC, ORDERING
 from apps.listings.serializers import ListingSerializer
@@ -17,6 +19,13 @@ class PopularListingsController(APIView):
 
     permission_classes = [AllowAny]
 
+    @extend_schema(
+        tags=["analytics"],
+        summary="Most viewed active listings",
+        parameters=PAGINATION_PARAMETERS,
+        responses={200: paginated(ListingSerializer)},
+        auth=[],
+    )
     def get(self, request: Request) -> Response:
         listings = ListingService().list_public({ORDERING: ORDER_VIEWS_DESC})
         return paginated_response(request, listings, ListingSerializer, view=self)

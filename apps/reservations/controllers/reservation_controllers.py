@@ -1,9 +1,11 @@
+from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.common.openapi import PAGINATION_PARAMETERS, error_responses, paginated
 from apps.common.paginators import paginated_response
 from apps.common.permissions import HasPermission, IsLessor
 from apps.reservations.serializers import (
@@ -21,6 +23,12 @@ class ReservationCreateController(APIView):
 
     permission_classes = [IsAuthenticated, HasPermission("reservations.add_reservation")]
 
+    @extend_schema(
+        tags=["reservations"],
+        summary="Book a listing (Renter)",
+        request=ReservationCreateSerializer,
+        responses={201: ReservationSerializer, **error_responses(400, 401, 403, 404, 409)},
+    )
     def post(self, request: Request) -> Response:
         serializer = ReservationCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -33,6 +41,12 @@ class MyReservationsController(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        tags=["reservations"],
+        summary="My bookings (active or completed)",
+        parameters=[MyReservationsQuerySerializer, *PAGINATION_PARAMETERS],
+        responses={200: paginated(ReservationSerializer), **error_responses(400, 401)},
+    )
     def get(self, request: Request) -> Response:
         query = MyReservationsQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
@@ -47,6 +61,12 @@ class IncomingReservationsController(APIView):
 
     permission_classes = [IsAuthenticated, IsLessor]
 
+    @extend_schema(
+        tags=["reservations"],
+        summary="Bookings of my listings, pending first (Lessor)",
+        parameters=[IncomingReservationsQuerySerializer, *PAGINATION_PARAMETERS],
+        responses={200: paginated(ReservationSerializer), **error_responses(400, 401, 403)},
+    )
     def get(self, request: Request) -> Response:
         query = IncomingReservationsQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
@@ -61,6 +81,12 @@ class ReservationDetailController(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        tags=["reservations"],
+        operation_id="reservations_detail",
+        summary="Booking details (renter or listing owner)",
+        responses={200: ReservationSerializer, **error_responses(401, 404)},
+    )
     def get(self, request: Request, pk: int) -> Response:
         reservation = ReservationService().get_for_participant(pk, request.user)
         return Response(ReservationSerializer(reservation).data)
@@ -74,6 +100,12 @@ class ReservationStatusController(APIView):
 
     permission_classes = [IsAuthenticated, HasPermission("reservations.change_reservation")]
 
+    @extend_schema(
+        tags=["reservations"],
+        summary="Change status: cancel (renter); confirm, reject, check in (lessor)",
+        request=ReservationStatusSerializer,
+        responses={200: ReservationSerializer, **error_responses(400, 401, 403, 404, 409)},
+    )
     def patch(self, request: Request, pk: int) -> Response:
         serializer = ReservationStatusSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

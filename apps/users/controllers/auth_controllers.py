@@ -1,3 +1,4 @@
+from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
@@ -6,6 +7,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenRefreshView
 
+from apps.common.openapi import error_responses
 from apps.users.constants.auth import AUTH_THROTTLE_SCOPE
 from apps.users.serializers import (
     LoginResponseSerializer,
@@ -24,6 +26,13 @@ class LoginController(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = AUTH_THROTTLE_SCOPE
 
+    @extend_schema(
+        tags=["auth"],
+        summary="Log in with email and password",
+        request=LoginSerializer,
+        responses={200: LoginResponseSerializer, **error_responses(400, 401, 429)},
+        auth=[],
+    )
     def post(self, request: Request) -> Response:
         serializer = LoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -31,6 +40,7 @@ class LoginController(APIView):
         return Response(LoginResponseSerializer(result).data, status=status.HTTP_200_OK)
 
 
+@extend_schema(tags=["auth"], summary="Get a new access token (rotates the refresh token)")
 class RefreshController(TokenRefreshView):
     """POST /api/v1/auth/refresh/ -> new access (and rotated refresh) token.
 
@@ -44,6 +54,12 @@ class LogoutController(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        tags=["auth"],
+        summary="Log out: revoke the refresh token",
+        request=LogoutSerializer,
+        responses={204: None, **error_responses(400, 401)},
+    )
     def post(self, request: Request) -> Response:
         serializer = LogoutSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -56,5 +72,10 @@ class MeController(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        tags=["auth"],
+        summary="Current user",
+        responses={200: UserSerializer, **error_responses(401)},
+    )
     def get(self, request: Request) -> Response:
         return Response(UserSerializer(request.user).data)

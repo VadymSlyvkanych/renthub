@@ -1,3 +1,4 @@
+from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.request import Request
@@ -5,6 +6,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.common.constants.pagination import PAGE_QUERY_PARAM
+from apps.common.openapi import PAGINATION_PARAMETERS, error_responses, paginated
 from apps.common.paginators import paginated_response
 from apps.common.permissions import HasPermission, IsOwner
 from apps.listings.serializers import (
@@ -29,6 +31,14 @@ class ListingListCreateController(APIView):
             return [IsAuthenticated(), CAN_ADD()]
         return [AllowAny()]
 
+    @extend_schema(
+        tags=["listings"],
+        operation_id="listings_list",
+        summary="Search active listings (filters, ordering, pagination)",
+        parameters=[ListingFilterSerializer, *PAGINATION_PARAMETERS],
+        responses={200: paginated(ListingSerializer), **error_responses(400)},
+        auth=[],
+    )
     def get(self, request: Request) -> Response:
         filters = ListingFilterSerializer.from_query_params(request.query_params)
         filters.is_valid(raise_exception=True)
@@ -39,6 +49,12 @@ class ListingListCreateController(APIView):
         )
         return paginated_response(request, listings, ListingSerializer, view=self)
 
+    @extend_schema(
+        tags=["listings"],
+        summary="Create a listing (Lessor)",
+        request=ListingWriteSerializer,
+        responses={201: ListingSerializer, **error_responses(400, 401, 403)},
+    )
     def post(self, request: Request) -> Response:
         serializer = ListingWriteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -63,10 +79,23 @@ class ListingDetailController(APIView):
         self.check_object_permissions(request, listing)  # IsOwner for PATCH/DELETE
         return listing
 
+    @extend_schema(
+        tags=["listings"],
+        operation_id="listings_detail",
+        summary="Listing details (records a view)",
+        responses={200: ListingSerializer, **error_responses(404)},
+        auth=[],
+    )
     def get(self, request: Request, pk: int) -> Response:
         listing = ListingService().view(pk, request.user)
         return Response(ListingSerializer(listing).data)
 
+    @extend_schema(
+        tags=["listings"],
+        summary="Partially update own listing",
+        request=ListingWriteSerializer,
+        responses={200: ListingSerializer, **error_responses(400, 401, 403, 404)},
+    )
     def patch(self, request: Request, pk: int) -> Response:
         listing = self._get_listing(request, pk)
         serializer = ListingWriteSerializer(listing, data=request.data, partial=True)
@@ -74,6 +103,11 @@ class ListingDetailController(APIView):
         listing = ListingService().update(listing, serializer.validated_data)
         return Response(ListingSerializer(listing).data)
 
+    @extend_schema(
+        tags=["listings"],
+        summary="Delete own listing (only if it was never booked)",
+        responses={204: None, **error_responses(401, 403, 404, 409)},
+    )
     def delete(self, request: Request, pk: int) -> Response:
         ListingService().delete(self._get_listing(request, pk))
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -84,6 +118,12 @@ class ListingAvailabilityController(APIView):
 
     permission_classes = [IsAuthenticated, CAN_CHANGE, IsOwner]
 
+    @extend_schema(
+        tags=["listings"],
+        summary="Show or hide own listing",
+        request=ListingAvailabilitySerializer,
+        responses={200: ListingSerializer, **error_responses(400, 401, 403, 404)},
+    )
     def patch(self, request: Request, pk: int) -> Response:
         service = ListingService()
         listing = service.get_visible(pk, request.user)
@@ -99,6 +139,12 @@ class MyListingsController(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        tags=["listings"],
+        summary="My listings, including hidden ones",
+        parameters=PAGINATION_PARAMETERS,
+        responses={200: paginated(ListingSerializer), **error_responses(401)},
+    )
     def get(self, request: Request) -> Response:
         listings = ListingService().list_for_owner(request.user)
         return paginated_response(request, listings, ListingSerializer, view=self)

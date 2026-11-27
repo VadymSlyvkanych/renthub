@@ -29,6 +29,7 @@ THIRD_PARTY_APPS = [
     "rest_framework",
     "rest_framework_simplejwt",
     "rest_framework_simplejwt.token_blacklist",
+    "drf_spectacular",
 ]
 
 LOCAL_APPS = [
@@ -118,6 +119,7 @@ REST_FRAMEWORK = {
     ),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticatedOrReadOnly",),
     "DEFAULT_PAGINATION_CLASS": "apps.common.paginators.DefaultPagination",
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     # JSON-only API. Form/multipart parsing is disabled on purpose: with form data
     # DRF treats a missing boolean as False (HTML checkbox semantics), which could
     # e.g. silently hide a listing on an empty PATCH /availability/ request.
@@ -126,6 +128,15 @@ REST_FRAMEWORK = {
     # Brute-force protection for login/registration (per client IP).
     "DEFAULT_THROTTLE_RATES": {"auth": env("AUTH_THROTTLE_RATE", default="10/minute")},
     "EXCEPTION_HANDLER": "apps.common.errors.handler.api_exception_handler",
+}
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "RentHub API",
+    "DESCRIPTION": "REST API for a housing rental platform in Germany.",
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "COMPONENT_SPLIT_REQUEST": True,
+    "SCHEMA_PATH_PREFIX": "/api/v1",
 }
 
 SIMPLE_JWT = {

@@ -1,9 +1,11 @@
+from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.common.openapi import PAGINATION_PARAMETERS, error_responses, paginated
 from apps.common.paginators import paginated_response
 from apps.common.permissions import HasPermission
 from apps.reviews.serializers import (
@@ -23,12 +25,26 @@ class ReviewListCreateController(APIView):
             return [IsAuthenticated(), HasPermission("reviews.add_review")()]
         return [AllowAny()]
 
+    @extend_schema(
+        tags=["reviews"],
+        operation_id="reviews_list",
+        summary="Reviews of a listing, newest first",
+        parameters=[ReviewListQuerySerializer, *PAGINATION_PARAMETERS],
+        responses={200: paginated(ReviewSerializer), **error_responses(400, 404)},
+        auth=[],
+    )
     def get(self, request: Request) -> Response:
         query = ReviewListQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
         reviews = ReviewService().list_for_listing(query.validated_data["listing_id"], request.user)
         return paginated_response(request, reviews, ReviewSerializer, view=self)
 
+    @extend_schema(
+        tags=["reviews"],
+        summary="Review a finished stay (guest only)",
+        request=ReviewCreateSerializer,
+        responses={201: ReviewSerializer, **error_responses(400, 401, 403, 404)},
+    )
     def post(self, request: Request) -> Response:
         serializer = ReviewCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
