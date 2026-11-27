@@ -272,7 +272,8 @@ def test_unknown_params_are_ignored(api_client, catalog):
 
 
 def test_query_count_with_all_filters(api_client, catalog, django_assert_num_queries):
-    with django_assert_num_queries(2):  # COUNT + SELECT, however many filters are applied
+    # INSERT into search history + COUNT + SELECT, however many filters are applied
+    with django_assert_num_queries(3):
         response = api_client.get(
             URL,
             {

@@ -4,7 +4,8 @@ from django.contrib.auth.models import AnonymousUser
 from django.db import transaction
 from django.db.models import ProtectedError, QuerySet
 
-from apps.analytics.services import ViewTrackingService
+from apps.analytics.services import SearchHistoryService, ViewTrackingService
+from apps.listings.constants.filter_constants import SEARCH
 from apps.listings.errors import ListingHasReservationsError, ListingNotFoundError
 from apps.listings.filters import ListingFilter
 from apps.listings.models import Listing
@@ -15,6 +16,15 @@ from apps.users.models import User
 class ListingService:
     def __init__(self, repository: ListingRepository | None = None) -> None:
         self.repository = repository or ListingRepository()
+
+    def search_public(
+        self, filters: dict[str, Any], user: User | AnonymousUser, is_first_page: bool
+    ) -> QuerySet[Listing]:
+        """Public search. A keyword search is saved to the search history once,
+        on its first page, so paging through results doesn't count it again."""
+        if is_first_page and filters.get(SEARCH):
+            SearchHistoryService().record(filters[SEARCH], user)
+        return self.list_public(filters)
 
     def list_public(self, filters: dict[str, Any] | None = None) -> QuerySet[Listing]:
         """Listings everyone can see (active only), searched, filtered and ordered."""

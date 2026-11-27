@@ -112,9 +112,14 @@ Listings include `avg_rating` (1 decimal, `null` without reviews) and `reviews_c
 | Method | Path | Access | Description |
 |---|---|---|---|
 | GET | `popular-listings/` | public | Active listings, most viewed first (paginated) |
+| GET | `popular-searches/` | public | Search phrases with counts, most frequent first |
+| GET | `my-searches/` | authenticated | Own search history, newest first |
 
 Every `GET /listings/{id}/` is recorded as a view (anonymous visitors too; the owner's own
 views are not counted). Listings include `views_count`.
+
+A keyword search (`GET /listings/?search=...`) is saved to the search history on its first
+page only, normalized to lowercase with single spaces.
 
 Request bodies must be JSON (`Content-Type: application/json`); other formats get 415.
 

@@ -4,6 +4,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.common.constants.pagination import PAGE_QUERY_PARAM
 from apps.common.paginators import paginated_response
 from apps.common.permissions import HasPermission, IsOwner
 from apps.listings.serializers import (
@@ -31,7 +32,11 @@ class ListingListCreateController(APIView):
     def get(self, request: Request) -> Response:
         filters = ListingFilterSerializer.from_query_params(request.query_params)
         filters.is_valid(raise_exception=True)
-        listings = ListingService().list_public(filters.validated_data)
+        listings = ListingService().search_public(
+            filters.validated_data,
+            request.user,
+            is_first_page=request.query_params.get(PAGE_QUERY_PARAM, "1") == "1",
+        )
         return paginated_response(request, listings, ListingSerializer, view=self)
 
     def post(self, request: Request) -> Response:
