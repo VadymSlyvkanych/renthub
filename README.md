@@ -1,0 +1,53 @@
+# RentHub
+
+REST API for a housing rental platform in Germany (Django + DRF + MySQL).
+
+## Project layout
+
+```
+config/            # settings, root urls, wsgi/asgi
+apps/
+  urls.py          # main API router (/api/v1/...)
+  users/           # registration, login (JWT), roles
+  listings/        # listings CRUD, search, filters, sorting
+  reservations/    # bookings and status transitions
+  reviews/         # ratings and reviews
+  analytics/       # search history, listing views, popularity
+```
+
+Every app has the same core layers: `models/ serializers/ repositories/ services/
+controllers/ tests/ urls.py`. Optional layers (`choices/ constants/ errors/ filters/
+paginators/`) are added only to apps that need them.
+
+## Local run
+
+Requires [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv sync                       # creates .venv and installs deps from uv.lock
+cp .env.example .env          # development uses SQLite (db.sqlite3) by default
+uv run python manage.py migrate
+uv run python manage.py createsuperuser
+uv run python manage.py runserver
+```
+
+## Development
+
+```bash
+uv run pytest                 # tests
+uv run ruff check .           # lint
+uv run ruff format .          # format
+```
+
+## Docker
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+API: http://localhost:8000/api/v1/, admin: http://localhost:8000/admin/
+
+## Deploy to AWS EC2
+
+_TODO_
