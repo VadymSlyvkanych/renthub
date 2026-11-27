@@ -68,6 +68,18 @@ Query parameters of `GET /listings/` (all optional, combinable):
 
 Invalid values or inverted ranges (`price_min > price_max`) return 400.
 
+### Reservations (`/api/v1/reservations/`)
+
+| Method | Path | Access | Description |
+|---|---|---|---|
+| POST | `` | Renter group | Book: `listing_id`, `start_date` (check-in), `end_date` (check-out) |
+
+- `end_date` is the check-out day: 10 → 13 is 3 nights; back-to-back bookings don't overlap.
+- `total_price` = nights × price per night, fixed at booking time.
+- Errors: `DATE_IN_PAST`, `START_DATE_GREATER_END_DATE` (400), `CANNOT_BOOK_OWN_LISTING` (403),
+  `LISTING_NOT_FOUND` (404), `DATE_IS_OCCUPIED` (409).
+- A listing that has reservations cannot be deleted (409 `LISTING_HAS_RESERVATIONS`) — hide it.
+
 Request bodies must be JSON (`Content-Type: application/json`); other formats get 415.
 
 ## Local run

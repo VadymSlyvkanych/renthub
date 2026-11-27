@@ -47,5 +47,9 @@ class ListingRepository:
         listing.save(update_fields=["is_active", "updated_at"])
         return listing
 
+    def has_reservations(self, listing: Listing) -> bool:
+        # Reverse relation: no import of the reservations app needed.
+        return listing.reservations.exists()
+
     def delete(self, listing: Listing) -> None:
         listing.delete()

@@ -1,3 +1,3 @@
-from apps.listings.errors.listing_errors import ListingNotFoundError
+from apps.listings.errors.listing_errors import ListingHasReservationsError, ListingNotFoundError
 
-__all__ = ["ListingNotFoundError"]
+__all__ = ["ListingHasReservationsError", "ListingNotFoundError"]

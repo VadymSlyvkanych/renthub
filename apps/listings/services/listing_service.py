@@ -2,9 +2,9 @@ from typing import Any
 
 from django.contrib.auth.models import AnonymousUser
 from django.db import transaction
-from django.db.models import QuerySet
+from django.db.models import ProtectedError, QuerySet
 
-from apps.listings.errors import ListingNotFoundError
+from apps.listings.errors import ListingHasReservationsError, ListingNotFoundError
 from apps.listings.filters import ListingFilter
 from apps.listings.models import Listing
 from apps.listings.repositories import ListingRepository
@@ -49,4 +49,11 @@ class ListingService:
         return self.repository.set_active(listing, is_active)
 
     def delete(self, listing: Listing) -> None:
-        self.repository.delete(listing)
+        """Only listings that were never booked can be deleted (bookings and
+        reviews must keep their listing). Booked listings are hidden instead."""
+        if self.repository.has_reservations(listing):
+            raise ListingHasReservationsError()
+        try:
+            self.repository.delete(listing)
+        except ProtectedError as exc:  # a booking was created in the meantime
+            raise ListingHasReservationsError() from exc

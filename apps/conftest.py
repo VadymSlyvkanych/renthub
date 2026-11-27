@@ -1,21 +1,34 @@
 """Shared pytest fixtures for all apps."""
 
 from collections.abc import Callable, Iterable
+from datetime import date, timedelta
 from decimal import Decimal
 from itertools import count
 
 import pytest
+from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.listings.choices import FederalState, PropertyType
 from apps.listings.models import Address, Listing
+from apps.reservations.choices import ReservationStatus
+from apps.reservations.models import Reservation
 from apps.users.choices import RoleChoices
 from apps.users.models import User
 from apps.users.repositories import UserRepository
 
 DEFAULT_PASSWORD = "Sup3r-Secret-Pass"
 _user_numbers = count(1)
+
+
+@pytest.fixture(autouse=True)
+def _fast_password_hashing(settings) -> None:
+    """PBKDF2 is slow on purpose; tests create many users, so use a fast hasher.
+
+    Only affects tests; production keeps Django's default secure hashers.
+    """
+    settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
 
 @pytest.fixture
@@ -88,5 +101,39 @@ def listing_factory(user_factory) -> Callable[..., Listing]:
         }
         Address.objects.create(listing=listing, **address_fields)
         return listing
+
+    return create
+
+
+def days_from_today(days: int) -> date:
+    """Date relative to today in the project time zone."""
+    return timezone.localdate() + timedelta(days=days)
+
+
+@pytest.fixture
+def reservation_factory(user_factory, listing_factory) -> Callable[..., Reservation]:
+    """Insert a reservation directly, bypassing business rules (past dates allowed).
+
+    Defaults: new renter, new listing, check-in in 10 days, 3 nights, PENDING.
+    """
+
+    def create(
+        *,
+        listing: Listing | None = None,
+        user: User | None = None,
+        start: int = 10,
+        nights: int = 3,
+        status: str = ReservationStatus.PENDING,
+    ) -> Reservation:
+        listing = listing or listing_factory()
+        user = user or user_factory(roles=[RoleChoices.RENTER])
+        return Reservation.objects.create(
+            listing=listing,
+            user=user,
+            start_date=days_from_today(start),
+            end_date=days_from_today(start + nights),
+            status=status,
+            total_price=listing.price * nights,
+        )
 
     return create
