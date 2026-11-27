@@ -132,9 +132,25 @@ Requires [uv](https://docs.astral.sh/uv/).
 uv sync                       # creates .venv and installs deps from uv.lock
 cp .env.example .env          # development uses SQLite (db.sqlite3) by default
 uv run python manage.py migrate
+uv run python manage.py seed            # demo data (optional)
 uv run python manage.py createsuperuser
 uv run python manage.py runserver
 ```
+
+## Demo data
+
+`uv run python manage.py seed` creates demo users, listings in several German cities,
+bookings in every status, reviews, views and searches. `--reset` recreates them.
+Only users `@demo.example.com` and their data are touched. Password for all: `Demo-Pass-2026`.
+
+| Email | Role | Try |
+|---|---|---|
+| `anna@demo.example.com` | Lessor | confirm or reject the pending booking of the Kreuzberg loft |
+| `max@demo.example.com` | Lessor | pending booking of the Munich house |
+| `julia@demo.example.com` | Renter + Lessor | check in today's guest in Leipzig |
+| `lena@demo.example.com` | Renter | book, see active and completed bookings |
+| `tom@demo.example.com` | Renter | review the finished stay in Köln, cancel the Hamburg booking |
+| `sophie@demo.example.com` | Renter | — |
 
 ## Development
 
