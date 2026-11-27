@@ -8,6 +8,7 @@ REST API for a housing rental platform in Germany (Django + DRF + MySQL).
 config/            # settings, root urls, wsgi/asgi
 apps/
   urls.py          # main API router (/api/v1/...)
+  common/          # shared errors, permissions, pagination (no models)
   users/           # registration, login (JWT), roles
   listings/        # listings CRUD, search, filters, sorting
   reservations/    # bookings and status transitions
@@ -18,6 +19,13 @@ apps/
 Every app has the same core layers: `models/ serializers/ repositories/ services/
 controllers/ tests/ urls.py`. Optional layers (`choices/ constants/ errors/ filters/
 paginators/`) are added only to apps that need them.
+
+## API conventions
+
+- Base URL: `/api/v1/`. Auth: `Authorization: Bearer <access_token>`.
+- Errors: `{"error": "<CODE>", "detail": ...}` with a matching HTTP status.
+- Lists are paginated: `?page=<n>&page_size=<n>` (max 50) →
+  `{"count", "next", "previous", "results"}`.
 
 ## Local run
 

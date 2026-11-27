@@ -32,6 +32,7 @@ THIRD_PARTY_APPS = [
 ]
 
 LOCAL_APPS = [
+    "apps.common",
     "apps.users",
     "apps.listings",
     "apps.reservations",
@@ -116,6 +117,8 @@ REST_FRAMEWORK = {
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticatedOrReadOnly",),
+    "DEFAULT_PAGINATION_CLASS": "apps.common.paginators.DefaultPagination",
+    "EXCEPTION_HANDLER": "apps.common.errors.handler.api_exception_handler",
 }
 
 SIMPLE_JWT = {
