@@ -42,6 +42,20 @@ paginators/`) are added only to apps that need them.
 Roles are Django auth groups (`Renter`, `Lessor`). Registration assigns one role (`role`,
 default `RENTER`); a user can hold both, the second one is added in the admin.
 
+### Listings (`/api/v1/listings/`)
+
+| Method | Path | Access | Description |
+|---|---|---|---|
+| GET | `` | public | Active listings (paginated) |
+| POST | `` | Lessor group | Create a listing with nested `address` |
+| GET | `my/` | authenticated | Own listings, including hidden ones |
+| GET | `{id}/` | public | Listing details; hidden listings: owner only (others get 404) |
+| PATCH | `{id}/` | owner | Partial update (including `address`) |
+| DELETE | `{id}/` | owner | Delete listing and its address |
+| PATCH | `{id}/availability/` | owner | `{"is_active": true\|false}` — show/hide |
+
+Request bodies must be JSON (`Content-Type: application/json`); other formats get 415.
+
 ## Local run
 
 Requires [uv](https://docs.astral.sh/uv/).

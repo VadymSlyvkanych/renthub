@@ -1,0 +1,51 @@
+from typing import Any
+
+from django.contrib.auth.models import AnonymousUser
+from django.db import transaction
+from django.db.models import QuerySet
+
+from apps.listings.errors import ListingNotFoundError
+from apps.listings.models import Listing
+from apps.listings.repositories import ListingRepository
+from apps.users.models import User
+
+
+class ListingService:
+    def __init__(self, repository: ListingRepository | None = None) -> None:
+        self.repository = repository or ListingRepository()
+
+    def list_public(self) -> QuerySet[Listing]:
+        """Listings everyone can see: active only."""
+        return self.repository.active()
+
+    def list_for_owner(self, owner: User) -> QuerySet[Listing]:
+        """All listings of the owner, including hidden ones."""
+        return self.repository.by_owner(owner)
+
+    def get_visible(self, pk: int, user: User | AnonymousUser) -> Listing:
+        """Active listings are visible to everyone, inactive ones only to the owner."""
+        listing = self.repository.get_by_id(pk)
+        if listing is None:
+            raise ListingNotFoundError()
+        if not listing.is_active and listing.owner_id != user.pk:
+            raise ListingNotFoundError()
+        return listing
+
+    def create(self, owner: User, data: dict[str, Any]) -> Listing:
+        fields = dict(data)
+        address_fields = fields.pop("address")
+        # Listing and address are saved together or not at all.
+        with transaction.atomic():
+            return self.repository.create(owner, fields, address_fields)
+
+    def update(self, listing: Listing, data: dict[str, Any]) -> Listing:
+        fields = dict(data)
+        address_fields = fields.pop("address", {})
+        with transaction.atomic():
+            return self.repository.update(listing, fields, address_fields)
+
+    def set_availability(self, listing: Listing, is_active: bool) -> Listing:
+        return self.repository.set_active(listing, is_active)
+
+    def delete(self, listing: Listing) -> None:
+        self.repository.delete(listing)
