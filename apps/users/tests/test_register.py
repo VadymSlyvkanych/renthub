@@ -34,16 +34,18 @@ def test_register_creates_renter_by_default(client):
 
     assert response.status_code == status.HTTP_201_CREATED
     assert response.data["email"] == "anna@example.com"
-    assert response.data["role"] == RoleChoices.RENTER
+    assert response.data["roles"] == [RoleChoices.RENTER]
     assert "password" not in response.data
-    assert set(response.data) == {"id", "email", "first_name", "last_name", "role", "date_joined"}
+    assert set(response.data) == {"id", "email", "first_name", "last_name", "roles", "date_joined"}
 
 
 def test_register_lessor(client):
     response = client.post(URL, _payload(role=RoleChoices.LESSOR), format="json")
 
     assert response.status_code == status.HTTP_201_CREATED
-    assert User.objects.get(email="anna@example.com").role == RoleChoices.LESSOR
+    assert response.data["roles"] == [RoleChoices.LESSOR]
+    user = User.objects.get(email="anna@example.com")
+    assert list(user.groups.values_list("name", flat=True)) == ["Lessor"]
 
 
 def test_password_is_stored_hashed(client):

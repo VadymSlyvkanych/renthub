@@ -31,7 +31,7 @@ def test_login_returns_tokens_and_user(api_client, renter):
     assert response.status_code == status.HTTP_200_OK
     assert set(response.data) == {"access", "refresh", "user"}
     assert response.data["user"]["email"] == renter.email
-    assert response.data["user"]["role"] == renter.role
+    assert response.data["user"]["roles"] == ["RENTER"]
 
 
 def test_login_updates_last_login(api_client, renter):

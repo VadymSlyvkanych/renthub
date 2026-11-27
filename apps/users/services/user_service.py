@@ -12,18 +12,21 @@ class UserService:
         self.repository = repository or UserRepository()
 
     def register(self, data: dict[str, Any]) -> User:
-        """Create a new user. `data` must come from RegisterSerializer."""
+        """Create a new user with one role. `data` must come from RegisterSerializer."""
         fields = dict(data)
         email = fields.pop("email")
         password = fields.pop("password")
+        role = fields.pop("role")
 
         if self.repository.exists_by_email(email):
             raise EmailAlreadyExistsError()
 
         try:
-            # Savepoint: a concurrent registration with the same email hits the
-            # unique constraint; turn it into the same domain error.
+            # User and role group are saved together or not at all. The savepoint
+            # also turns a concurrent duplicate email into the same domain error.
             with transaction.atomic():
-                return self.repository.create(email=email, password=password, **fields)
+                user = self.repository.create(email=email, password=password, **fields)
+                self.repository.add_role(user, role)
         except IntegrityError as exc:
             raise EmailAlreadyExistsError() from exc
+        return user

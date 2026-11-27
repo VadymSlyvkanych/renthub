@@ -8,11 +8,13 @@ from apps.users.choices import RoleChoices
 
 
 class _HasRole(BasePermission):
+    """Allows access if the user is in the role's auth group."""
+
     role: str
 
     def has_permission(self, request: Request, view: Any) -> bool:
         user = request.user
-        return bool(user and user.is_authenticated and user.role == self.role)
+        return bool(user and user.is_authenticated and user.has_role(self.role))
 
 
 class IsLessor(_HasRole):

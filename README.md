@@ -37,7 +37,10 @@ paginators/`) are added only to apps that need them.
 | POST | `login/` | public | `email` + `password` → `access`, `refresh`, `user` |
 | POST | `refresh/` | public | `refresh` → new `access` + rotated `refresh` |
 | POST | `logout/` | authenticated | Revoke the given `refresh` token |
-| GET | `me/` | authenticated | Current user |
+| GET | `me/` | authenticated | Current user (with `roles` list) |
+
+Roles are Django auth groups (`Renter`, `Lessor`). Registration assigns one role (`role`,
+default `RENTER`); a user can hold both, the second one is added in the admin.
 
 ## Local run
 

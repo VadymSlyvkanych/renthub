@@ -5,6 +5,14 @@ from apps.users.models import User
 
 @admin.register(User)
 class UserAdmin(admin.ModelAdmin):
-    list_display = ("id", "email", "first_name", "last_name", "role", "is_active")
-    list_filter = ("role", "is_active")
+    list_display = ("id", "email", "first_name", "last_name", "roles_display", "is_active")
+    list_filter = ("groups", "is_active")
     search_fields = ("email", "first_name", "last_name")
+    filter_horizontal = ("groups", "user_permissions")
+
+    @admin.display(description="Roles")
+    def roles_display(self, obj: User) -> str:
+        return ", ".join(obj.roles)
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related("groups")

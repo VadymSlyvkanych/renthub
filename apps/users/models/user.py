@@ -1,20 +1,19 @@
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 
-from apps.users.choices import RoleChoices
+from apps.users.constants import GROUP_TO_ROLE, ROLE_TO_GROUP
 from apps.users.models.managers import UserManager
 
 
 class User(AbstractUser):
-    """Custom user: logs in with email, has a RENTER/LESSOR role."""
+    """Custom user: logs in with email.
+
+    Roles (RENTER / LESSOR) are Django auth groups, so one user can have
+    both roles and roles can be managed in the admin.
+    """
 
     username = None
     email = models.EmailField(unique=True)
-    role = models.CharField(
-        max_length=10,
-        choices=RoleChoices.choices,
-        default=RoleChoices.RENTER,
-    )
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["first_name"]
@@ -24,6 +23,17 @@ class User(AbstractUser):
     class Meta:
         db_table = "users"
         ordering = ["id"]
+
+    @property
+    def roles(self) -> list[str]:
+        """Role values (e.g. ["RENTER"]) derived from the user's groups."""
+        # groups.all() (not values_list) so prefetch_related("groups") is used.
+        names = (group.name for group in self.groups.all())
+        return sorted(str(GROUP_TO_ROLE[name]) for name in names if name in GROUP_TO_ROLE)
+
+    def has_role(self, role: str) -> bool:
+        group_name = ROLE_TO_GROUP[role]
+        return any(group.name == group_name for group in self.groups.all())
 
     def save(self, *args, **kwargs) -> None:
         # Covers every write path (admin, updates), not only create_user().
