@@ -73,6 +73,22 @@ Invalid values or inverted ranges (`price_min > price_max`) return 400.
 | Method | Path | Access | Description |
 |---|---|---|---|
 | POST | `` | Renter group | Book: `listing_id`, `start_date` (check-in), `end_date` (check-out) |
+| GET | `my/?state=active\|completed` | authenticated | Own bookings (active: upcoming/current; completed: finished, canceled, rejected) |
+| GET | `incoming/?status=...` | Lessor | Bookings of my listings, pending first |
+| GET | `{id}/` | renter or listing owner | Booking details (others get 404) |
+| PATCH | `{id}/status/` | renter or listing owner | `{"status": "..."}` — see transitions below |
+
+Status transitions:
+
+| Who | From | To | Rule |
+|---|---|---|---|
+| renter | `PENDING`, `CONFIRMED` | `CANCELED` | at least 2 days before check-in (`CANT_BE_CANCELED`) |
+| lessor | `PENDING` | `CONFIRMED`, `REJECTED` | — |
+| lessor | `CONFIRMED` | `CHECKED_IN` | not before the check-in day (`CHECK_IN_TOO_EARLY`) |
+
+A status the role can't set → 403 `STATUS_NOT_ALLOWED_FOR_ROLE`; a transition not allowed
+from the current status → 409 `INVALID_STATUS_TRANSITION`. `REJECTED`, `CANCELED`,
+`CHECKED_IN` are final. Canceled and rejected bookings free their dates.
 
 - `end_date` is the check-out day: 10 → 13 is 3 nights; back-to-back bookings don't overlap.
 - `total_price` = nights × price per night, fixed at booking time.

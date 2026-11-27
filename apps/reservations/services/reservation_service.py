@@ -1,16 +1,31 @@
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
+from django.contrib.auth.models import AnonymousUser
 from django.db import transaction
+from django.db.models import QuerySet
 from django.utils import timezone
 
 from apps.listings.models import Listing
 from apps.listings.services import ListingService
+from apps.reservations.choices import ReservationStatus
+from apps.reservations.constants.reservation_constants import (
+    CANCELLATION_DEADLINE_DAYS,
+    LESSOR_TRANSITIONS,
+    RENTER_TRANSITIONS,
+    STATE_ACTIVE,
+    STATE_COMPLETED,
+)
 from apps.reservations.errors import (
     CannotBookOwnListingError,
+    CantBeCanceledError,
+    CheckInTooEarlyError,
     DateInPastError,
     DateIsOccupiedError,
+    InvalidStatusTransitionError,
+    ReservationNotFoundError,
     StartDateGreaterEndDateError,
+    StatusNotAllowedForRoleError,
 )
 from apps.reservations.models import Reservation
 from apps.reservations.repositories import ReservationRepository
@@ -46,6 +61,72 @@ class ReservationService:
                 end_date=end_date,
                 total_price=self.calculate_total_price(listing, start_date, end_date),
             )
+
+    # ---------- reading ----------
+
+    def get_for_participant(self, pk: int, user: User | AnonymousUser) -> Reservation:
+        """A reservation is visible to its renter and to the listing owner only."""
+        reservation = self.repository.get_by_id(pk)
+        if reservation is None or not self._is_participant(reservation, user):
+            raise ReservationNotFoundError()
+        return reservation
+
+    def list_for_renter(self, user: User, state: str | None) -> QuerySet[Reservation]:
+        """Own reservations. active: upcoming/current stays, soonest first;
+        completed: finished, canceled or rejected, newest first."""
+        queryset = self.repository.by_user(user)
+        today = timezone.localdate()
+        if state == STATE_ACTIVE:
+            return self.repository.active_of(queryset, today).order_by("start_date", "id")
+        if state == STATE_COMPLETED:
+            return self.repository.completed_of(queryset, today).order_by("-start_date", "-id")
+        return queryset.order_by("-start_date", "-id")
+
+    def list_incoming(self, owner: User, status: str | None) -> QuerySet[Reservation]:
+        """Reservations of the owner's listings, pending ones first."""
+        return self.repository.incoming_for_owner(owner, status)
+
+    # ---------- status changes ----------
+
+    def change_status(self, user: User, pk: int, new_status: str) -> Reservation:
+        with transaction.atomic():
+            # Lock the row: two simultaneous changes (e.g. cancel vs confirm)
+            # are applied one after another against the fresh status.
+            reservation = self.repository.get_for_update(pk)
+            if reservation is None or not self._is_participant(reservation, user):
+                raise ReservationNotFoundError()
+
+            is_renter = reservation.user_id == user.pk
+            transitions = RENTER_TRANSITIONS if is_renter else LESSOR_TRANSITIONS
+            allowed_for_role = set().union(*transitions.values())
+            if new_status not in allowed_for_role:
+                raise StatusNotAllowedForRoleError()
+            if new_status not in transitions.get(reservation.status, set()):
+                raise InvalidStatusTransitionError(
+                    f"Cannot change status from {reservation.status} to {new_status}."
+                )
+
+            self._check_dates_for_status(reservation, new_status)
+            return self.repository.update_status(reservation, new_status)
+
+    @staticmethod
+    def _check_dates_for_status(reservation: Reservation, new_status: str) -> None:
+        today = timezone.localdate()
+        if new_status == ReservationStatus.CANCELED:
+            deadline = reservation.start_date - timedelta(days=CANCELLATION_DEADLINE_DAYS)
+            if today > deadline:
+                raise CantBeCanceledError()
+        if new_status == ReservationStatus.CHECKED_IN and today < reservation.start_date:
+            raise CheckInTooEarlyError()
+
+    @staticmethod
+    def _is_participant(reservation: Reservation, user: User | AnonymousUser) -> bool:
+        return user.pk is not None and user.pk in (
+            reservation.user_id,
+            reservation.listing.owner_id,
+        )
+
+    # ---------- helpers ----------
 
     @staticmethod
     def calculate_total_price(listing: Listing, start_date: date, end_date: date) -> Decimal:

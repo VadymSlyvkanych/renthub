@@ -4,8 +4,15 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.common.permissions import HasPermission
-from apps.reservations.serializers import ReservationCreateSerializer, ReservationSerializer
+from apps.common.paginators import paginated_response
+from apps.common.permissions import HasPermission, IsLessor
+from apps.reservations.serializers import (
+    IncomingReservationsQuerySerializer,
+    MyReservationsQuerySerializer,
+    ReservationCreateSerializer,
+    ReservationSerializer,
+    ReservationStatusSerializer,
+)
 from apps.reservations.services import ReservationService
 
 
@@ -19,3 +26,58 @@ class ReservationCreateController(APIView):
         serializer.is_valid(raise_exception=True)
         reservation = ReservationService().create(request.user, **serializer.validated_data)
         return Response(ReservationSerializer(reservation).data, status=status.HTTP_201_CREATED)
+
+
+class MyReservationsController(APIView):
+    """GET /api/v1/reservations/my/?state=active|completed - own bookings"""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request) -> Response:
+        query = MyReservationsQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        reservations = ReservationService().list_for_renter(
+            request.user, query.validated_data.get("state")
+        )
+        return paginated_response(request, reservations, ReservationSerializer, view=self)
+
+
+class IncomingReservationsController(APIView):
+    """GET /api/v1/reservations/incoming/?status=... - bookings of my listings"""
+
+    permission_classes = [IsAuthenticated, IsLessor]
+
+    def get(self, request: Request) -> Response:
+        query = IncomingReservationsQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        reservations = ReservationService().list_incoming(
+            request.user, query.validated_data.get("status")
+        )
+        return paginated_response(request, reservations, ReservationSerializer, view=self)
+
+
+class ReservationDetailController(APIView):
+    """GET /api/v1/reservations/{id}/ - visible to the renter and the listing owner"""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request, pk: int) -> Response:
+        reservation = ReservationService().get_for_participant(pk, request.user)
+        return Response(ReservationSerializer(reservation).data)
+
+
+class ReservationStatusController(APIView):
+    """PATCH /api/v1/reservations/{id}/status/ - {"status": "..."}
+
+    Renter: cancel. Lessor: confirm, reject, check in. Rules: ReservationService.
+    """
+
+    permission_classes = [IsAuthenticated, HasPermission("reservations.change_reservation")]
+
+    def patch(self, request: Request, pk: int) -> Response:
+        serializer = ReservationStatusSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        reservation = ReservationService().change_status(
+            request.user, pk, serializer.validated_data["status"]
+        )
+        return Response(ReservationSerializer(reservation).data)

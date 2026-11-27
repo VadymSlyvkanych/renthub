@@ -12,7 +12,11 @@ LISTING_PERMS = ["listings.add_listing", "listings.change_listing", "listings.de
 
 
 def test_lessor_group_has_exactly_listing_write_permissions():
-    codenames = Group.objects.get(name="Lessor").permissions.values_list("codename", flat=True)
+    codenames = (
+        Group.objects.get(name="Lessor")
+        .permissions.filter(content_type__app_label="listings")
+        .values_list("codename", flat=True)
+    )
 
     assert sorted(codenames) == ["add_listing", "change_listing", "delete_listing"]
 

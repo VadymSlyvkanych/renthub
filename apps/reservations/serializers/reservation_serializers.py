@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from apps.reservations.choices import ReservationStatus
+from apps.reservations.constants.reservation_constants import STATE_CHOICES
 from apps.reservations.models import Reservation
 
 
@@ -11,6 +13,25 @@ class ReservationCreateSerializer(serializers.Serializer):
     end_date = serializers.DateField()
 
 
+class ReservationStatusSerializer(serializers.Serializer):
+    """Input DTO for PATCH /status/. Transition rules live in ReservationService."""
+
+    status = serializers.ChoiceField(choices=ReservationStatus.choices)
+
+
+class MyReservationsQuerySerializer(serializers.Serializer):
+    state = serializers.ChoiceField(choices=STATE_CHOICES, required=False)
+
+
+class IncomingReservationsQuerySerializer(serializers.Serializer):
+    status = serializers.ChoiceField(choices=ReservationStatus.choices, required=False)
+
+
+class ReservationGuestSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    first_name = serializers.CharField()
+
+
 class ReservationListingSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     title = serializers.CharField()
@@ -20,6 +41,7 @@ class ReservationSerializer(serializers.ModelSerializer):
     """Output DTO."""
 
     listing = ReservationListingSerializer(read_only=True)
+    guest = ReservationGuestSerializer(source="user", read_only=True)
     nights = serializers.IntegerField(read_only=True)
     status_name = serializers.CharField(source="get_status_display", read_only=True)
 
@@ -28,6 +50,7 @@ class ReservationSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "listing",
+            "guest",
             "start_date",
             "end_date",
             "nights",
@@ -35,5 +58,6 @@ class ReservationSerializer(serializers.ModelSerializer):
             "status",
             "status_name",
             "created_at",
+            "updated_at",
         ]
         read_only_fields = fields
