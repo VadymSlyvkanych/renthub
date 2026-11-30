@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from apps.reservations.choices import ReservationStatus
 
 S = ReservationStatus
@@ -9,6 +11,11 @@ BLOCKING_STATUSES = (S.PENDING, S.CONFIRMED, S.CHECKED_IN)
 
 TOTAL_PRICE_MAX_DIGITS = 12
 TOTAL_PRICE_DECIMAL_PLACES = 2
+MIN_AMOUNT = Decimal("0.01")
+
+# Longest stay that can be booked at once. Also keeps total_price within its
+# 12 digits: the highest listing price (99,999,999.99) x 90 nights still fits.
+MAX_NIGHTS = 90
 
 # A renter can cancel no later than this many days before check-in.
 CANCELLATION_DEADLINE_DAYS = 2

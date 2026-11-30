@@ -140,6 +140,7 @@ def reservation_factory(user_factory, listing_factory) -> Callable[..., Reservat
             start_date=days_from_today(start),
             end_date=days_from_today(start + nights),
             status=status,
+            price_per_night=listing.price,
             total_price=listing.price * nights,
         )
 

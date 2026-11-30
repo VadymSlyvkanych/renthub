@@ -55,6 +55,7 @@ class ReservationSerializer(serializers.ModelSerializer):
             "start_date",
             "end_date",
             "nights",
+            "price_per_night",
             "total_price",
             "status",
             "status_name",

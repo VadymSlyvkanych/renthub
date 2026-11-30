@@ -366,6 +366,7 @@ class Command(BaseCommand):
                 start_date=start,
                 end_date=end,
                 status=status,
+                price_per_night=listing.price,
                 total_price=ReservationService.calculate_total_price(listing, start, end),
             )
             if review:
@@ -469,6 +470,7 @@ class Command(BaseCommand):
             start_date=start_date,
             end_date=end_date,
             status=status,
+            price_per_night=listing.price,
             total_price=ReservationService.calculate_total_price(listing, start_date, end_date),
         )
         if review:

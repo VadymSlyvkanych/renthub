@@ -104,7 +104,8 @@ from the current status → 409 `INVALID_STATUS_TRANSITION`. `REJECTED`, `CANCEL
 `CHECKED_IN` are final. Canceled and rejected bookings free their dates.
 
 - `end_date` is the check-out day: 10 → 13 is 3 nights; back-to-back bookings don't overlap.
-- `total_price` = nights × price per night, fixed at booking time.
+- `price_per_night` and `total_price` (= nights × price per night) are fixed at booking time.
+- A stay is at most 90 nights (`STAY_TOO_LONG`).
 - Errors: `DATE_IN_PAST`, `START_DATE_GREATER_END_DATE` (400), `CANNOT_BOOK_OWN_LISTING` (403),
   `LISTING_NOT_FOUND` (404), `DATE_IS_OCCUPIED` (409).
 - A listing that has reservations cannot be deleted (409 `LISTING_HAS_RESERVATIONS`) — hide it.

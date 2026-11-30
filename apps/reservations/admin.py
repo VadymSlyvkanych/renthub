@@ -19,5 +19,6 @@ class ReservationAdmin(admin.ModelAdmin):
     search_fields = ("listing__title", "user__email")
     list_select_related = ("listing", "user")
     raw_id_fields = ("listing", "user")
-    readonly_fields = ("created_at", "updated_at")
+    # Calculated at booking time: never edited by hand.
+    readonly_fields = ("price_per_night", "total_price", "created_at", "updated_at")
     date_hierarchy = "start_date"

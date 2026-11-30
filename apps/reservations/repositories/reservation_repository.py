@@ -44,6 +44,7 @@ class ReservationRepository:
         user: User,
         start_date: date,
         end_date: date,
+        price_per_night: Decimal,
         total_price: Decimal,
     ) -> Reservation:
         return Reservation.objects.create(
@@ -51,6 +52,7 @@ class ReservationRepository:
             user=user,
             start_date=start_date,
             end_date=end_date,
+            price_per_night=price_per_night,
             total_price=total_price,
         )
 

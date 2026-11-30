@@ -16,6 +16,11 @@ class StartDateGreaterEndDateError(BadRequestError):
     default_detail = "Check-out date must be after the check-in date."
 
 
+class StayTooLongError(BadRequestError):
+    code = "STAY_TOO_LONG"
+    default_detail = "A stay can be at most 90 nights."
+
+
 class DateIsOccupiedError(ConflictError):
     code = "DATE_IS_OCCUPIED"
     default_detail = "The listing is already booked for some of these dates."

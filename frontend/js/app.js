@@ -39,6 +39,7 @@ const ERROR_MESSAGES = {
   THROTTLED: "Слишком много попыток. Подождите минуту.",
   DATE_IN_PAST: "Даты не могут быть в прошлом.",
   START_DATE_GREATER_END_DATE: "Дата выезда должна быть позже даты заезда.",
+  STAY_TOO_LONG: "Забронировать можно не больше чем на 90 ночей.",
   DATE_IS_OCCUPIED: "Эти даты уже заняты.",
   CANNOT_BOOK_OWN_LISTING: "Нельзя бронировать своё объявление.",
   CANT_BE_CANCELED: "Отменить можно не позже чем за 2 дня до заезда.",
@@ -507,7 +508,7 @@ function bookingSummary(booking, { showGuest = false } = {}) {
       <a href="#/listing/${booking.listing.id}"><strong>${escapeHtml(booking.listing.title)}</strong></a>
       ${statusBadge(booking.status)}
     </div>
-    <p class="muted">${formatDate(booking.start_date)} → ${formatDate(booking.end_date)} · ${booking.nights} ноч. · ${money(booking.total_price)}
+    <p class="muted">${formatDate(booking.start_date)} → ${formatDate(booking.end_date)} · ${booking.nights} ноч. × ${money(booking.price_per_night)} = ${money(booking.total_price)}
       ${showGuest ? ` · гость: <strong>${escapeHtml(booking.guest.first_name)}</strong>` : ""}</p>`;
 }
 

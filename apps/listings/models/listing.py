@@ -41,10 +41,15 @@ class Listing(models.Model):
     class Meta:
         db_table = "listings"
         ordering = ["-created_at", "-id"]
+        # Public queries always filter is_active=True, then filter or sort by
+        # price / rooms / date. With is_active as the first column the database
+        # reads only the "active" part of each index, already in order.
+        # (A partial index WHERE is_active would be smaller, but MySQL does not
+        # support partial indexes: Django would silently skip it there.)
         indexes = [
-            models.Index(fields=["price"], name="listing_price_idx"),
-            models.Index(fields=["rooms"], name="listing_rooms_idx"),
-            models.Index(fields=["created_at"], name="listing_created_at_idx"),
+            models.Index(fields=["is_active", "price"], name="listing_active_price_idx"),
+            models.Index(fields=["is_active", "rooms"], name="listing_active_rooms_idx"),
+            models.Index(fields=["is_active", "created_at"], name="listing_active_created_idx"),
             models.Index(fields=["is_active", "property_type"], name="listing_active_type_idx"),
         ]
         constraints = [

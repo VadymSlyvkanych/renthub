@@ -8,6 +8,7 @@ from apps.reservations.errors.reservation_errors import (
     ReservationNotFoundError,
     StartDateGreaterEndDateError,
     StatusNotAllowedForRoleError,
+    StayTooLongError,
 )
 
 __all__ = [
@@ -20,4 +21,5 @@ __all__ = [
     "ReservationNotFoundError",
     "StartDateGreaterEndDateError",
     "StatusNotAllowedForRoleError",
+    "StayTooLongError",
 ]

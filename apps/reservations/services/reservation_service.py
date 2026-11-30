@@ -12,6 +12,7 @@ from apps.reservations.choices import ReservationStatus
 from apps.reservations.constants.reservation_constants import (
     CANCELLATION_DEADLINE_DAYS,
     LESSOR_TRANSITIONS,
+    MAX_NIGHTS,
     RENTER_TRANSITIONS,
     STATE_ACTIVE,
     STATE_COMPLETED,
@@ -26,6 +27,7 @@ from apps.reservations.errors import (
     ReservationNotFoundError,
     StartDateGreaterEndDateError,
     StatusNotAllowedForRoleError,
+    StayTooLongError,
 )
 from apps.reservations.models import Reservation
 from apps.reservations.repositories import ReservationRepository
@@ -59,6 +61,7 @@ class ReservationService:
                 user=user,
                 start_date=start_date,
                 end_date=end_date,
+                price_per_night=listing.price,  # snapshot at booking time
                 total_price=self.calculate_total_price(listing, start_date, end_date),
             )
 
@@ -130,6 +133,7 @@ class ReservationService:
 
     @staticmethod
     def calculate_total_price(listing: Listing, start_date: date, end_date: date) -> Decimal:
+        """Price per night x nights. Decimal arithmetic: exact, no float rounding."""
         nights = (end_date - start_date).days
         return listing.price * nights
 
@@ -140,3 +144,5 @@ class ReservationService:
             raise DateInPastError()
         if start_date >= end_date:
             raise StartDateGreaterEndDateError()
+        if (end_date - start_date).days > MAX_NIGHTS:
+            raise StayTooLongError()

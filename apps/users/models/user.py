@@ -1,5 +1,6 @@
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.db.models.functions import Lower
 
 from apps.users.constants import GROUP_TO_ROLE, ROLE_TO_GROUP
 from apps.users.models.managers import UserManager
@@ -23,6 +24,17 @@ class User(AbstractUser):
     class Meta:
         db_table = "users"
         ordering = ["id"]
+        constraints = [
+            # The DB itself guarantees one account per email, whatever the case:
+            # 1) only lowercase emails can be stored (also blocks update()/bulk_create()
+            #    and raw SQL that bypass save());
+            models.CheckConstraint(
+                condition=models.Q(email=Lower("email")), name="user_email_lowercase"
+            ),
+            # 2) uniqueness ignoring case (a plain unique index is case-sensitive
+            #    in SQLite/PostgreSQL; MySQL depends on the collation).
+            models.UniqueConstraint(Lower("email"), name="user_email_unique_ci"),
+        ]
 
     @property
     def roles(self) -> list[str]:
@@ -34,6 +46,13 @@ class User(AbstractUser):
     def has_role(self, role: str) -> bool:
         group_name = ROLE_TO_GROUP[role]
         return any(group.name == group_name for group in self.groups.all())
+
+    def clean_fields(self, exclude=None) -> None:
+        # First step of full_clean() (admin forms): normalize before the email
+        # format and the DB constraints are validated, so " Anna@Example.com"
+        # is accepted and stored lowercase instead of being rejected.
+        self.email = UserManager.normalize_email(self.email)
+        super().clean_fields(exclude=exclude)
 
     def save(self, *args, **kwargs) -> None:
         # Covers every write path (admin, updates), not only create_user().
