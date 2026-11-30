@@ -28,8 +28,10 @@ class Address(models.Model):
     class Meta:
         db_table = "listing_addresses"
         verbose_name_plural = "addresses"
+        # No index on city: the location search is "contains" (LIKE '%berl%'),
+        # which a regular B-tree index cannot speed up. federal_state is matched
+        # exactly (federal_state IN (...)), so its index is used.
         indexes = [
-            models.Index(fields=["city"], name="address_city_idx"),
             models.Index(fields=["federal_state"], name="address_state_idx"),
         ]
 
