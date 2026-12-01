@@ -33,8 +33,13 @@ def _fast_password_hashing(settings) -> None:
 
 
 @pytest.fixture(autouse=True)
-def _clear_cache() -> None:
-    """Rate-limit counters are stored in the cache; start every test from zero."""
+def _clear_cache(settings) -> None:
+    """Rate-limit counters are stored in the cache; start every test from zero.
+
+    Always an in-memory cache in tests: in Docker CACHE_BACKEND=db would need
+    database access even in tests that don't use the database.
+    """
+    settings.CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
     cache.clear()
 
 
