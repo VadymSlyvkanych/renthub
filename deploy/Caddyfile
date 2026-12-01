@@ -1,0 +1,6 @@
+# HTTPS in front of Django. SITE_ADDRESS is e.g. 3-120-45-67.sslip.io:
+# Caddy gets a Let's Encrypt certificate for it automatically.
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	reverse_proxy web:8000
+}

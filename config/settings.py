@@ -15,6 +15,16 @@ environ.Env.read_env(BASE_DIR / ".env")
 SECRET_KEY = env("SECRET_KEY")
 DEBUG = env("DEBUG")
 ALLOWED_HOSTS = env("ALLOWED_HOSTS")
+CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
+
+# Behind an HTTPS reverse proxy (Caddy in production). Off by default so that
+# local runs over plain HTTP keep working.
+BEHIND_HTTPS_PROXY = env.bool("BEHIND_HTTPS_PROXY", default=False)
+if BEHIND_HTTPS_PROXY:
+    # The proxy terminates TLS and tells Django the original scheme.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 
 DJANGO_APPS = [
     "django.contrib.admin",
@@ -134,6 +144,10 @@ REST_FRAMEWORK = {
     "TEST_REQUEST_DEFAULT_FORMAT": "json",
     # Brute-force protection for login/registration (per client IP).
     "DEFAULT_THROTTLE_RATES": {"auth": env("AUTH_THROTTLE_RATE", default="10/minute")},
+    # Number of reverse proxies in front of Django: 0 locally (use the socket address,
+    # X-Forwarded-For can't be spoofed), 1 behind Caddy (otherwise every client would
+    # share the proxy's IP and one attacker could lock everybody out of login).
+    "NUM_PROXIES": env.int("NUM_PROXIES", default=0),
     "EXCEPTION_HANDLER": "apps.common.errors.handler.api_exception_handler",
 }
 
