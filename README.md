@@ -199,4 +199,34 @@ Swagger UI: http://localhost:8000/api/docs/ (OpenAPI schema: `/api/schema/`)
 
 ## Deploy to AWS EC2
 
-_TODO_
+Live: **https://3-120-178-140.sslip.io** (app `/app/`, Swagger `/api/docs/`, admin `/admin/`).
+
+Production = the same Docker images plus `docker-compose.prod.yml`: **Caddy** in front
+terminates HTTPS (free Let's Encrypt certificate for a `*.sslip.io` name that points to the
+server's IP), Django runs with `DEBUG=False` behind it and is not reachable from outside.
+
+**1. Server** (AWS, region `eu-central-1`):
+- EC2 `t3.micro`, Ubuntu 24.04, 20 GB gp3, your key pair;
+- security group: `22` from your IP only, `80` and `443` from anywhere;
+- on first boot (EC2 user data or by hand): 2 GB swap, Docker Engine + compose plugin
+  from Docker's apt repository, `usermod -aG docker ubuntu`.
+
+**2. Application** (over SSH: `ssh -i key.pem ubuntu@<IP>`):
+
+```bash
+git clone https://github.com/VadymSlyvkanych/renthub.git && cd renthub
+cp deploy/.env.production.example .env   # fill in; for IP 1.2.3.4 the site is 1-2-3-4.sslip.io
+chmod 600 .env
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.yml -f docker-compose.prod.yml exec web python manage.py seed      # demo data
+docker compose -f docker-compose.yml -f docker-compose.prod.yml exec web python manage.py createsuperuser
+```
+
+**Update** after a push: `git pull && docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build`.
+
+Notes:
+- the public IP changes if the instance is stopped and started: then update `SITE_ADDRESS`,
+  `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` in `.env` (or attach an Elastic IP);
+- `BEHIND_HTTPS_PROXY=True` and `NUM_PROXIES=1` are set by `docker-compose.prod.yml`: Django
+  trusts the proxy's `X-Forwarded-Proto`, and login rate limiting uses the real client IP;
+- rate-limit counters live in a MySQL cache table (`CACHE_BACKEND=db`), shared by all gunicorn workers.
