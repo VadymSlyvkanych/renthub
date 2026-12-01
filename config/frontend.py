@@ -1,5 +1,5 @@
-"""Serves the PWA demo client (frontend/) at /app/ from the same origin as the API,
-so no CORS setup is needed and it works the same locally, in Docker and on AWS."""
+"""Serves the PWA demo client (frontend/): the page at "/", its files under /app/.
+Same origin as the API, so no CORS setup is needed (locally, in Docker and on AWS)."""
 
 import mimetypes
 
@@ -18,4 +18,7 @@ def frontend(request: HttpRequest, path: str = "") -> HttpResponse:
     # Always revalidate with the server (cheap 304 via Last-Modified when unchanged),
     # otherwise the browser may keep an old app.js/styles.css after an update.
     response["Cache-Control"] = "no-cache"
+    if path == "sw.js":
+        # The worker file lives under /app/ but controls the whole site (scope "/").
+        response["Service-Worker-Allowed"] = "/"
     return response

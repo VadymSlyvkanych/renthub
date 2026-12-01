@@ -3,15 +3,15 @@ import json
 import pytest
 
 
-def test_root_redirects_to_app(client):
-    response = client.get("/")
+def test_old_app_address_redirects_to_root(client):
+    response = client.get("/app/")
 
     assert response.status_code == 302
-    assert response["Location"] == "/app/"
+    assert response["Location"] == "/"
 
 
-def test_app_shell_is_served(client):
-    response = client.get("/app/")
+def test_app_is_served_at_root(client):
+    response = client.get("/")
 
     assert response.status_code == 200
     assert response["Content-Type"].startswith("text/html")
@@ -43,7 +43,8 @@ def test_assets_are_served(client, path, content_type):
 def test_manifest_is_installable(client):
     manifest = json.loads(b"".join(client.get("/app/manifest.webmanifest").streaming_content))
 
-    assert manifest["start_url"] == "/app/"
+    assert manifest["start_url"] == "/"
+    assert manifest["scope"] == "/"
     assert manifest["display"] == "standalone"
     assert {icon["sizes"] for icon in manifest["icons"]} >= {"192x192", "512x512"}
 
@@ -62,3 +63,18 @@ def test_path_traversal_is_blocked(client, path):
 
 def test_unknown_asset_returns_404(client):
     assert client.get("/app/nope.js").status_code == 404
+
+
+def test_service_worker_may_control_the_whole_site(client):
+    response = client.get("/app/sw.js")
+
+    assert response["Service-Worker-Allowed"] == "/"
+
+
+def test_service_worker_handles_only_the_app_shell():
+    """Scope is "/", so the worker must leave the API, admin, static and docs alone."""
+    from django.conf import settings
+
+    source = (settings.BASE_DIR / "frontend" / "sw.js").read_text()
+
+    assert 'url.pathname === "/" || url.pathname.startsWith("/app/")' in source

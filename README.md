@@ -14,7 +14,7 @@ apps/
   reservations/    # bookings and status transitions
   reviews/         # ratings and reviews
   analytics/       # search history, listing views, popularity
-frontend/          # PWA demo client served at /app/
+frontend/          # PWA demo client: page at /, files under /app/
 ```
 
 Every app has the same core layers: `models/ serializers/ repositories/ services/
@@ -23,7 +23,7 @@ paginators/`) are added only to apps that need them.
 
 ## Demo client (PWA)
 
-A small installable web app that uses the API: **http://localhost:8000/app/** (`/` redirects there).
+A small installable web app that uses the API, at the site root: **http://localhost:8000/** (the old `/app/` redirects there).
 Search with filters, listing page with reviews and booking, my bookings (cancel, review),
 incoming bookings for lessors (confirm, reject, check in), my listings (create, hide/show).
 The login page has one-click buttons for the demo accounts (run `seed` first).
@@ -199,7 +199,7 @@ Swagger UI: http://localhost:8000/api/docs/ (OpenAPI schema: `/api/schema/`)
 
 ## Deploy to AWS EC2
 
-Live: **https://3-120-178-140.sslip.io** (app `/app/`, Swagger `/api/docs/`, admin `/admin/`).
+Live: **https://3-120-178-140.sslip.io** (app at `/`, Swagger `/api/docs/`, admin `/admin/`).
 
 Production = the same Docker images plus `docker-compose.prod.yml`: **Caddy** in front
 terminates HTTPS (free Let's Encrypt certificate for a `*.sslip.io` name that points to the

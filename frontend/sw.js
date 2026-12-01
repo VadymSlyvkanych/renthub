@@ -1,8 +1,9 @@
 // Service worker: caches the app shell so the app opens offline / installs as a PWA.
-// API responses are never cached: bookings and availability must always be live.
-const CACHE = "renthub-shell-v2";
+// Its scope is the whole site ("/"), but it handles ONLY the app page and its files:
+// /api/, /admin/, /static/, Swagger etc. always go straight to the server, uncached.
+const CACHE = "renthub-shell-v3";
 const SHELL = [
-  "/app/",
+  "/",
   "/app/css/styles.css",
   "/app/js/app.js",
   "/app/js/api.js",
@@ -26,7 +27,10 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
-  const isShell = event.request.method === "GET" && url.origin === self.location.origin && url.pathname.startsWith("/app/");
+  const isShell =
+    event.request.method === "GET" &&
+    url.origin === self.location.origin &&
+    (url.pathname === "/" || url.pathname.startsWith("/app/"));
   if (!isShell) return; // API and everything else: straight to the network
 
   // Network first (always fresh code), cache as offline fallback.
@@ -37,6 +41,6 @@ self.addEventListener("fetch", (event) => {
         caches.open(CACHE).then((cache) => cache.put(event.request, copy));
         return response;
       })
-      .catch(() => caches.match(event.request).then((cached) => cached || caches.match("/app/"))),
+      .catch(() => caches.match(event.request).then((cached) => cached || caches.match("/"))),
   );
 });

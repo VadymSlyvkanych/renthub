@@ -11,9 +11,9 @@ urlpatterns = [
     # OpenAPI schema + Swagger UI
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
-    # PWA demo client
-    path("", RedirectView.as_view(url="/app/", permanent=False)),
-    path("app/", frontend, name="frontend"),
+    # PWA demo client: the page at "/", its files under /app/
+    path("", frontend, name="frontend"),
+    path("app/", RedirectView.as_view(url="/", permanent=False)),  # old address, installed PWAs
     re_path(r"^app/(?P<path>.+)$", frontend),
 ]
 

@@ -650,7 +650,7 @@ route();
 // ---------- PWA: offline shell ----------
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("/app/sw.js", { scope: "/app/" }).catch(() => {});
+  navigator.serviceWorker.register("/app/sw.js", { scope: "/" }).catch(() => {});
 }
 window.addEventListener("offline", () => toast("Нет сети — показана сохранённая версия", "error"));
 window.addEventListener("online", () => toast("Соединение восстановлено", "success"));
