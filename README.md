@@ -170,7 +170,7 @@ uv run python manage.py runserver
 
 `uv run python manage.py seed` creates demo users, 42 listings (41 active) in 14 German cities,
 bookings in every status, reviews, views and searches — enough for several pages of results
-(10 per page by default). The data is deterministic: every run creates the same set.
+(12 listings per page). The data is deterministic: every run creates the same set.
 `--reset` recreates it.
 Only users `@demo.example.com` and their data are touched. Password for all: `Demo-Pass-2026`.
 
