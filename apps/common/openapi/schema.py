@@ -52,11 +52,16 @@ def paginated(serializer_class: type[serializers.Serializer]) -> serializers.Ser
     )
 
 
-PAGINATION_PARAMETERS = [
-    OpenApiParameter(PAGE_QUERY_PARAM, OpenApiTypes.INT, description="Page number (from 1)"),
-    OpenApiParameter(
-        PAGE_SIZE_QUERY_PARAM,
-        OpenApiTypes.INT,
-        description=f"Items per page (default {DEFAULT_PAGE_SIZE}, max {MAX_PAGE_SIZE})",
-    ),
-]
+def pagination_parameters(default_size: int, max_size: int) -> list[OpenApiParameter]:
+    """?page and ?page_size query parameters, described with the actual page sizes."""
+    return [
+        OpenApiParameter(PAGE_QUERY_PARAM, OpenApiTypes.INT, description="Page number (from 1)"),
+        OpenApiParameter(
+            PAGE_SIZE_QUERY_PARAM,
+            OpenApiTypes.INT,
+            description=f"Items per page (default {default_size}, max {max_size})",
+        ),
+    ]
+
+
+PAGINATION_PARAMETERS = pagination_parameters(DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE)

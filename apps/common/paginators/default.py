@@ -30,9 +30,13 @@ def paginated_response(
     queryset: QuerySet | Sequence[Any],
     serializer_class: type[BaseSerializer],
     view: APIView | None = None,
+    pagination_class: type[DefaultPagination] = DefaultPagination,
 ) -> Response:
-    """Paginate `queryset`, serialize the page and return the standard list response."""
-    paginator = DefaultPagination()
+    """Paginate `queryset`, serialize the page and return the standard list response.
+
+    `pagination_class` lets a module use its own page sizes (e.g. ListingPagination).
+    """
+    paginator = pagination_class()
     page = paginator.paginate_queryset(queryset, request, view=view)
     data = serializer_class(page, many=True, context={"request": request}).data
     return paginator.get_paginated_response(data)

@@ -248,7 +248,7 @@ async function loadResults(reset) {
   searchState.page = reset ? 1 : searchState.page + 1;
   if (reset) results.innerHTML = loading();
   try {
-    const data = await api.listings({ ...searchState.filters, page: searchState.page, page_size: 9 });
+    const data = await api.listings({ ...searchState.filters, page: searchState.page });
     const cards = data.results.map(listingCard).join("");
     results.innerHTML = reset ? cards || empty("Ничего не найдено. Попробуйте изменить фильтры.") : results.innerHTML + cards;
     document.getElementById("results-count").textContent = `Найдено объявлений: ${data.count}`;
@@ -560,7 +560,7 @@ async function myListingsScreen() {
     <div id="mine" class="grid">${loading()}</div>`;
   const box = document.getElementById("mine");
   try {
-    const data = await api.myListings({ page_size: 50 });
+    const data = await api.myListings({ page_size: 48 });
     box.innerHTML = data.results.length ? data.results.map(listingCard).join("") : empty("У вас пока нет объявлений.");
   } catch (error) {
     box.innerHTML = empty(errorText(error));

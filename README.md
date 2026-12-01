@@ -52,8 +52,9 @@ The login page has one-click buttons for the demo accounts (run `seed` first).
 - Interactive docs: **Swagger UI at `/api/docs/`** (click *Authorize* and paste an access token).
 - Base URL: `/api/v1/`. Auth: `Authorization: Bearer <access_token>`.
 - Errors: `{"error": "<CODE>", "detail": ...}` with a matching HTTP status.
-- Lists are paginated: `?page=<n>&page_size=<n>` (max 50) →
-  `{"count", "next", "previous", "results"}`.
+- Lists are paginated: `?page=<n>&page_size=<n>` →
+  `{"count", "next", "previous", "results"}`. Listings: 12 per page, max 48
+  (`ListingPagination`); other lists: 10 per page, max 50.
 
 ## Endpoints
 

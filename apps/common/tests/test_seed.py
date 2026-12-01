@@ -103,12 +103,12 @@ def test_public_list_has_several_pages(api_client):
     _seed()
 
     first = api_client.get(reverse("listings:list")).data
-    last = api_client.get(reverse("listings:list"), {"page": 5}).data
+    last = api_client.get(reverse("listings:list"), {"page": 4}).data
 
     assert first["count"] == 41
-    assert len(first["results"]) == 10
+    assert len(first["results"]) == 12  # ListingPagination: 12 per page
     assert first["next"] is not None
-    assert len(last["results"]) == 1
+    assert len(last["results"]) == 5  # 12 + 12 + 12 + 5
     assert last["next"] is None
 
 

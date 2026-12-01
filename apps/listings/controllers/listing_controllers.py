@@ -6,9 +6,10 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.common.constants.pagination import PAGE_QUERY_PARAM
-from apps.common.openapi import PAGINATION_PARAMETERS, error_responses, paginated
+from apps.common.openapi import error_responses, paginated
 from apps.common.paginators import paginated_response
 from apps.common.permissions import HasPermission, IsOwner
+from apps.listings.paginators import LISTING_PAGINATION_PARAMETERS, ListingPagination
 from apps.listings.serializers import (
     ListingAvailabilitySerializer,
     ListingFilterSerializer,
@@ -35,7 +36,7 @@ class ListingListCreateController(APIView):
         tags=["listings"],
         operation_id="listings_list",
         summary="Search active listings (filters, ordering, pagination)",
-        parameters=[ListingFilterSerializer, *PAGINATION_PARAMETERS],
+        parameters=[ListingFilterSerializer, *LISTING_PAGINATION_PARAMETERS],
         responses={200: paginated(ListingSerializer), **error_responses(400)},
         auth=[],
     )
@@ -47,7 +48,9 @@ class ListingListCreateController(APIView):
             request.user,
             is_first_page=request.query_params.get(PAGE_QUERY_PARAM, "1") == "1",
         )
-        return paginated_response(request, listings, ListingSerializer, view=self)
+        return paginated_response(
+            request, listings, ListingSerializer, view=self, pagination_class=ListingPagination
+        )
 
     @extend_schema(
         tags=["listings"],
@@ -142,9 +145,11 @@ class MyListingsController(APIView):
     @extend_schema(
         tags=["listings"],
         summary="My listings, including hidden ones",
-        parameters=PAGINATION_PARAMETERS,
+        parameters=LISTING_PAGINATION_PARAMETERS,
         responses={200: paginated(ListingSerializer), **error_responses(401)},
     )
     def get(self, request: Request) -> Response:
         listings = ListingService().list_for_owner(request.user)
-        return paginated_response(request, listings, ListingSerializer, view=self)
+        return paginated_response(
+            request, listings, ListingSerializer, view=self, pagination_class=ListingPagination
+        )

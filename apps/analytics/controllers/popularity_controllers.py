@@ -4,9 +4,10 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.common.openapi import PAGINATION_PARAMETERS, paginated
+from apps.common.openapi import paginated
 from apps.common.paginators import paginated_response
 from apps.listings.constants.filter_constants import ORDER_VIEWS_DESC, ORDERING
+from apps.listings.paginators import LISTING_PAGINATION_PARAMETERS, ListingPagination
 from apps.listings.serializers import ListingSerializer
 from apps.listings.services import ListingService
 
@@ -22,10 +23,12 @@ class PopularListingsController(APIView):
     @extend_schema(
         tags=["analytics"],
         summary="Most viewed active listings",
-        parameters=PAGINATION_PARAMETERS,
+        parameters=LISTING_PAGINATION_PARAMETERS,
         responses={200: paginated(ListingSerializer)},
         auth=[],
     )
     def get(self, request: Request) -> Response:
         listings = ListingService().list_public({ORDERING: ORDER_VIEWS_DESC})
-        return paginated_response(request, listings, ListingSerializer, view=self)
+        return paginated_response(
+            request, listings, ListingSerializer, view=self, pagination_class=ListingPagination
+        )
