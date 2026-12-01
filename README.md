@@ -179,9 +179,20 @@ uv run ruff format .          # format
 ## Docker
 
 ```bash
-cp .env.example .env
-docker compose up --build
+cp .env.example .env          # set a real SECRET_KEY
+docker compose up --build -d  # MySQL 8.4 + gunicorn (3 workers), migrations run on start
+docker compose exec web python manage.py seed            # demo data (optional)
+docker compose exec web python manage.py createsuperuser
 ```
+
+Run the test suite against MySQL (tests need to create the `renthub_test` database, so they
+connect as MySQL root):
+
+```bash
+docker compose run --rm web sh -c 'uv sync --frozen --no-install-project && DB_USER=root DB_PASSWORD="$DB_ROOT_PASSWORD" pytest'
+```
+
+Stop: `docker compose down` (add `-v` to also delete the MySQL data).
 
 API: http://localhost:8000/api/v1/, admin: http://localhost:8000/admin/,
 Swagger UI: http://localhost:8000/api/docs/ (OpenAPI schema: `/api/schema/`)

@@ -13,6 +13,7 @@ dependencies = [
     "cryptography>=42",
     "gunicorn>=22",
     "drf-spectacular>=0.30.0",
+    "whitenoise>=6.12.0",
 ]
 
 [tool.uv]
@@ -30,6 +31,10 @@ DJANGO_SETTINGS_MODULE = "config.settings"
 python_files = ["test_*.py"]
 testpaths = ["apps"]
 addopts = "--reuse-db"
+filterwarnings = [
+    # WhiteNoise looks for collected static files; they exist only in Docker (collectstatic).
+    "ignore:No directory at:UserWarning",
+]
 
 [tool.ruff]
 line-length = 100
