@@ -106,6 +106,17 @@ else:
         }
     }
 
+# Cache holds the login rate-limit counters. With several gunicorn workers it must be
+# shared: an in-memory cache is per process, so each worker would count only its own
+# share of the attempts. "db" uses a MySQL table (python manage.py createcachetable).
+if env("CACHE_BACKEND", default="locmem") == "db":
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+            "LOCATION": "django_cache",
+        }
+    }
+
 AUTH_USER_MODEL = "users.User"
 
 AUTH_PASSWORD_VALIDATORS = [

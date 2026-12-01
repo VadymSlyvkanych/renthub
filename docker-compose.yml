@@ -26,6 +26,7 @@ services:
       DB_ENGINE: mysql
       DB_HOST: db
       DB_PORT: 3306
+      CACHE_BACKEND: db  # shared between gunicorn workers (rate-limit counters)
     ports:
       - "8000:8000"
     depends_on:
