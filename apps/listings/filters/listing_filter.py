@@ -68,5 +68,8 @@ class ListingFilter:
         return queryset
 
     def _ordering(self, queryset: QuerySet[Listing], ordering: str) -> QuerySet[Listing]:
-        # "-id" as a tie-breaker keeps pagination stable for equal prices/dates.
-        return queryset.order_by(ordering, "-id")
+        # id as a tie-breaker keeps pagination stable for equal prices/dates.
+        # Same direction as the main key: then an index like (is_active, price)
+        # returns rows already in order (mixed ASC/DESC forces MySQL to re-sort).
+        tie_breaker = "-id" if ordering.startswith("-") else "id"
+        return queryset.order_by(ordering, tie_breaker)
