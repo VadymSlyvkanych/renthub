@@ -4,6 +4,7 @@ from rest_framework import status
 
 from apps.common.constants import error_codes
 from apps.listings.models import Address, Listing
+from apps.listings.serializers import ListingWriteSerializer
 
 pytestmark = pytest.mark.django_db
 
@@ -399,3 +400,13 @@ def test_form_encoded_body_is_rejected(lessor, lessor_client, listing_factory):
     assert response.status_code == status.HTTP_415_UNSUPPORTED_MEDIA_TYPE
     listing.refresh_from_db()
     assert listing.is_active is True
+
+
+@pytest.mark.parametrize("instance", [None, "listing"])
+def test_write_serializer_cannot_save_by_itself(listing_factory, instance):
+    listing = listing_factory() if instance else None
+    serializer = ListingWriteSerializer(listing, data=_payload())
+    serializer.is_valid(raise_exception=True)
+
+    with pytest.raises(NotImplementedError, match="ListingService"):
+        serializer.save(owner=listing.owner if listing else None)

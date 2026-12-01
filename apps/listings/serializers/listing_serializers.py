@@ -18,6 +18,14 @@ class ListingWriteSerializer(serializers.ModelSerializer):
         model = Listing
         fields = ["title", "description", "price", "rooms", "property_type", "address"]
 
+    # This serializer only validates input. DRF can't save the nested address
+    # by itself, so listing + address are written by ListingService.
+    def create(self, validated_data):
+        raise NotImplementedError("Only validates input. Save via ListingService.create().")
+
+    def update(self, instance, validated_data):
+        raise NotImplementedError("Only validates input. Save via ListingService.update().")
+
 
 class ListingAvailabilitySerializer(serializers.Serializer):
     is_active = serializers.BooleanField()
