@@ -208,7 +208,7 @@ server's IP), Django runs with `DEBUG=False` behind it and is not reachable from
 **1. Server** (AWS, region `eu-central-1`):
 - EC2 `t3.micro`, Ubuntu 24.04, 20 GB gp3, your key pair;
 - security group: `22` from your IP only, `80` and `443` from anywhere;
-- on first boot (EC2 user data or by hand): 2 GB swap, Docker Engine + compose plugin
+- on first boot ([`deploy/ec2-user-data.sh`](deploy/ec2-user-data.sh) as EC2 user data, or by hand): 2 GB swap, Docker Engine + compose plugin
   from Docker's apt repository, `usermod -aG docker ubuntu`.
 
 **2. Application** (over SSH: `ssh -i key.pem ubuntu@<IP>`):
