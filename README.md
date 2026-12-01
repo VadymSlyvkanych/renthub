@@ -216,34 +216,56 @@ Swagger UI: http://localhost:8000/api/docs/ (OpenAPI schema: `/api/schema/`)
 ## Deploy to AWS EC2
 
 Live: `https://<server-ip-with-dashes>.sslip.io` (app at `/`, Swagger `/api/docs/`, admin `/admin/`).
-The server is started for the project defense; its IP, and so the address, changes after a restart.
 
 Production = the same Docker images plus `docker-compose.prod.yml`: **Caddy** in front
 terminates HTTPS (free Let's Encrypt certificate for a `*.sslip.io` name that points to the
 server's IP), Django runs with `DEBUG=False` behind it and is not reachable from outside.
 
-**1. Server** (AWS, region `eu-central-1`):
-- EC2 `t3.micro`, Ubuntu 24.04, 20 GB gp3, your key pair;
-- security group: `22` from your IP only, `80` and `443` from anywhere;
-- on first boot ([`deploy/ec2-user-data.sh`](deploy/ec2-user-data.sh) as EC2 user data, or by hand): 2 GB swap, Docker Engine + compose plugin
-  from Docker's apt repository, `usermod -aG docker ubuntu`.
-
-**2. Application** (over SSH: `ssh -i key.pem ubuntu@<IP>`):
+### One command (AWS CLI configured, an EC2 key pair exists)
 
 ```bash
-git clone https://github.com/VadymSlyvkanych/renthub.git && cd renthub
-cp deploy/.env.production.example .env   # fill in; for IP 1.2.3.4 the site is 1-2-3-4.sslip.io
-chmod 600 .env
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
-docker compose -f docker-compose.yml -f docker-compose.prod.yml exec web python manage.py seed      # demo data
-docker compose -f docker-compose.yml -f docker-compose.prod.yml exec web python manage.py createsuperuser
+KEY_NAME=<your-key-pair> deploy/aws-create.sh
 ```
 
-**Update** after a push: `git pull && docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build`.
+It creates a security group (SSH from your current IP only, 80/443 for everyone) and an
+Ubuntu 24.04 `t3.micro` instance whose first boot runs
+[`deploy/server-setup.sh`](deploy/server-setup.sh). After about 3 minutes the site is up with
+HTTPS, demo data and an admin user. The script prints the address and the commands below:
+
+```bash
+ssh -i ~/.ssh/<key>.pem ubuntu@<IP> 'sudo tail -f /var/log/renthub-setup.log'        # progress
+ssh -i ~/.ssh/<key>.pem ubuntu@<IP> 'sudo cat /opt/renthub/admin-credentials.txt'     # admin login
+```
+
+### Without the CLI (AWS console)
+
+EC2 → **Launch instance**: Ubuntu 24.04, `t3.micro`, 20 GB, your key pair, a security group
+with ports 22 (your IP), 80 and 443 (anywhere). Under **Advanced details → User data** paste
+the content of `deploy/server-setup.sh`. Launch, wait about 3 minutes, open
+`https://<ip-with-dashes>.sslip.io/`.
+
+On any existing Ubuntu server the same script can be run by hand:
+`git clone https://github.com/VadymSlyvkanych/renthub.git && sudo bash renthub/deploy/server-setup.sh`.
+
+### What `server-setup.sh` does
+
+2 GB swap → Docker from Docker's repository → clones the project to `/opt/renthub` →
+creates `.env` with random secrets (mode 600, never overwritten) → installs the boot service
+`renthub` → starts the containers → demo data → admin user with a random password.
+Running it again is safe: finished steps are skipped.
+
+### Stop / start and the changing IP
+
+An EC2 instance gets a new public IP after stop/start. The `renthub` service runs
+[`deploy/update-address.sh`](deploy/update-address.sh) on every boot: it reads the new IP from
+the instance metadata, writes `SITE_ADDRESS`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` to `.env`
+and restarts the containers; Caddy gets a certificate for the new name by itself. So after
+**Start** just open `https://<new-ip-with-dashes>.sslip.io/` — no manual steps.
+
+**Update** after a push: `cd /opt/renthub && sudo git pull && sudo systemctl restart renthub`.
 
 Notes:
-- the public IP changes if the instance is stopped and started: then update `SITE_ADDRESS`,
-  `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` in `.env` (or attach an Elastic IP);
 - `BEHIND_HTTPS_PROXY=True` and `NUM_PROXIES=1` are set by `docker-compose.prod.yml`: Django
   trusts the proxy's `X-Forwarded-Proto`, and login rate limiting uses the real client IP;
-- rate-limit counters live in a MySQL cache table (`CACHE_BACKEND=db`), shared by all gunicorn workers.
+- rate-limit counters live in a MySQL cache table (`CACHE_BACKEND=db`), shared by all gunicorn workers;
+- SSH is allowed only from the IP you had when the security group was created.
