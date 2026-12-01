@@ -262,6 +262,13 @@ the instance metadata, writes `SITE_ADDRESS`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORI
 and restarts the containers; Caddy gets a certificate for the new name by itself. So after
 **Start** just open `https://<new-ip-with-dashes>.sslip.io/` — no manual steps.
 
+From your computer:
+
+```bash
+deploy/aws-start.sh <name>   # start, wait until the site answers, print its URL
+deploy/aws-stop.sh <name>    # stop (only the disk is billed while stopped)
+```
+
 **Update** after a push: `cd /opt/renthub && sudo git pull && sudo systemctl restart renthub`.
 
 Notes:
