@@ -2,6 +2,21 @@
 
 REST API for a housing rental platform in Germany (Django + DRF + MySQL).
 
+**Stack:** Python 3.13, Django 5.2, Django REST Framework, SimpleJWT, MySQL 8.4 (SQLite for
+development), Docker Compose, Caddy (HTTPS), AWS EC2, uv, pytest, ruff.
+
+**Features**
+- Listings: create, edit, delete, hide/show; address in Germany (city, district, federal state).
+- Search and filters: keywords in title/description, price and rooms ranges, location, property
+  type; ordering by price, date, views or reviews; pagination.
+- Users: registration, JWT login/logout, roles Renter and Lessor (Django groups and permissions).
+- Bookings: no overlapping dates (checked under a row lock), status flow with rules:
+  renter cancels, lessor confirms/rejects/checks in.
+- Reviews and ratings: only guests who actually stayed, once per booking.
+- Analytics: listing views, search history, popular listings and searches.
+- Swagger docs, unified JSON errors, login rate limiting, 465 tests (run on SQLite and MySQL),
+  demo data command and an installable web client (PWA).
+
 ## Project layout
 
 ```
@@ -199,7 +214,8 @@ Swagger UI: http://localhost:8000/api/docs/ (OpenAPI schema: `/api/schema/`)
 
 ## Deploy to AWS EC2
 
-Live: **https://3-120-178-140.sslip.io** (app at `/`, Swagger `/api/docs/`, admin `/admin/`).
+Live: `https://<server-ip-with-dashes>.sslip.io` (app at `/`, Swagger `/api/docs/`, admin `/admin/`).
+The server is started for the project defense; its IP, and so the address, changes after a restart.
 
 Production = the same Docker images plus `docker-compose.prod.yml`: **Caddy** in front
 terminates HTTPS (free Let's Encrypt certificate for a `*.sslip.io` name that points to the
