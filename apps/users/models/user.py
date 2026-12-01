@@ -1,7 +1,9 @@
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.db.models.functions import Lower
+from django.db.models.lookups import Exact
 
+from apps.common.db_functions import Hex
 from apps.users.constants import GROUP_TO_ROLE, ROLE_TO_GROUP
 from apps.users.models.managers import UserManager
 
@@ -27,9 +29,12 @@ class User(AbstractUser):
         constraints = [
             # The DB itself guarantees one account per email, whatever the case:
             # 1) only lowercase emails can be stored (also blocks update()/bulk_create()
-            #    and raw SQL that bypass save());
+            #    and raw SQL that bypass save()). Compared byte by byte via HEX():
+            #    a plain email = LOWER(email) is always true in MySQL, whose
+            #    default collation (utf8mb4_0900_ai_ci) ignores case.
             models.CheckConstraint(
-                condition=models.Q(email=Lower("email")), name="user_email_lowercase"
+                condition=Exact(Hex("email"), Hex(Lower("email"))),
+                name="user_email_lowercase",
             ),
             # 2) uniqueness ignoring case (a plain unique index is case-sensitive
             #    in SQLite/PostgreSQL; MySQL depends on the collation).
