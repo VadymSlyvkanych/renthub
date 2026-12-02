@@ -1,9 +1,11 @@
 from django.conf import settings
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import MaxLengthValidator, MaxValueValidator, MinValueValidator
 from django.db import models
 
+from apps.common.db_constraints import choices_check, max_length_check
 from apps.listings.choices import PropertyType
 from apps.listings.constants.listing_constants import (
+    DESCRIPTION_MAX_LENGTH,
     MAX_ROOMS,
     MIN_PRICE,
     MIN_ROOMS,
@@ -24,7 +26,12 @@ class Listing(models.Model):
         related_name="listings",
     )
     title = models.CharField(max_length=TITLE_MAX_LENGTH)
-    description = models.TextField()
+    # A TextField's max_length only sizes form widgets: the validator checks it
+    # in full_clean()/admin, the CHECK constraint below in the database.
+    description = models.TextField(
+        max_length=DESCRIPTION_MAX_LENGTH,
+        validators=[MaxLengthValidator(DESCRIPTION_MAX_LENGTH)],
+    )
     price = models.DecimalField(
         max_digits=PRICE_MAX_DIGITS,
         decimal_places=PRICE_DECIMAL_PLACES,
@@ -57,6 +64,10 @@ class Listing(models.Model):
             models.CheckConstraint(
                 condition=models.Q(rooms__gte=MIN_ROOMS, rooms__lte=MAX_ROOMS),
                 name="listing_rooms_range",
+            ),
+            choices_check("property_type", PropertyType, name="listing_property_type_valid"),
+            max_length_check(
+                "description", DESCRIPTION_MAX_LENGTH, name="listing_description_max_length"
             ),
         ]
 

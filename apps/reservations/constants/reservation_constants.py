@@ -4,9 +4,8 @@ from apps.reservations.choices import ReservationStatus
 
 S = ReservationStatus
 
-# Reservations in these statuses do not block dates for new bookings.
-NON_BLOCKING_STATUSES = (S.CANCELED, S.REJECTED)
-# Statuses of a booking that is still "in play" (also used for the active list).
+# Statuses of a booking that is still "in play": it holds its dates for new
+# bookings (canceled/rejected ones free them) and shows in the active list.
 BLOCKING_STATUSES = (S.PENDING, S.CONFIRMED, S.CHECKED_IN)
 
 TOTAL_PRICE_MAX_DIGITS = 12

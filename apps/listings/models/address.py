@@ -1,6 +1,7 @@
 from django.core.validators import RegexValidator
 from django.db import models
 
+from apps.common.db_constraints import choices_check
 from apps.listings.choices import FederalState
 from apps.listings.constants.listing_constants import (
     CITY_MAX_LENGTH,
@@ -33,6 +34,9 @@ class Address(models.Model):
         # exactly (federal_state IN (...)), so its index is used.
         indexes = [
             models.Index(fields=["federal_state"], name="address_state_idx"),
+        ]
+        constraints = [
+            choices_check("federal_state", FederalState, name="address_federal_state_valid"),
         ]
 
     def __str__(self) -> str:

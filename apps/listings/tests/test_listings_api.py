@@ -3,6 +3,7 @@ from django.urls import reverse
 from rest_framework import status
 
 from apps.common.constants import error_codes
+from apps.listings.constants.listing_constants import DESCRIPTION_MAX_LENGTH
 from apps.listings.models import Address, Listing
 from apps.listings.serializers import ListingWriteSerializer
 
@@ -102,6 +103,7 @@ def test_anonymous_cannot_create_listing(api_client):
         ({"rooms": 51}, "rooms"),
         ({"property_type": "CASTLE"}, "property_type"),
         ({"title": ""}, "title"),
+        ({"description": "x" * (DESCRIPTION_MAX_LENGTH + 1)}, "description"),
         ({"address": None}, "address"),
     ],
 )

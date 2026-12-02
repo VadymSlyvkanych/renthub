@@ -7,7 +7,6 @@ from apps.listings.models import Listing
 from apps.reservations.constants.reservation_constants import (
     BLOCKING_STATUSES,
     INCOMING_STATUS_ORDER,
-    NON_BLOCKING_STATUSES,
 )
 from apps.reservations.models import Reservation
 from apps.reviews.models import Review
@@ -26,17 +25,7 @@ class ReservationRepository:
         Listing.objects.select_for_update().filter(pk=listing_id).first()
 
     def has_overlap(self, listing_id: int, start_date: date, end_date: date) -> bool:
-        # Two stays overlap if each starts before the other ends.
-        # Check-out day == next check-in day is not an overlap.
-        return (
-            Reservation.objects.filter(
-                listing_id=listing_id,
-                start_date__lt=end_date,
-                end_date__gt=start_date,
-            )
-            .exclude(status__in=NON_BLOCKING_STATUSES)
-            .exists()
-        )
+        return Reservation.objects.overlapping(listing_id, start_date, end_date).exists()
 
     def create(
         self,

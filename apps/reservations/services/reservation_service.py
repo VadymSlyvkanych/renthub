@@ -112,6 +112,19 @@ class ReservationService:
             self._check_dates_for_status(reservation, new_status)
             return self.repository.update_status(reservation, new_status)
 
+    def change_status_on_behalf(self, pk: int, new_status: str) -> Reservation:
+        """Status change from the admin site, with all the usual rules.
+
+        Applied as the participant who may make this change: cancel as the
+        renter, confirm / reject / check in as the listing owner.
+        """
+        reservation = self.repository.get_by_id(pk)
+        if reservation is None:
+            raise ReservationNotFoundError()
+        renter_statuses = set().union(*RENTER_TRANSITIONS.values())
+        actor = reservation.user if new_status in renter_statuses else reservation.listing.owner
+        return self.change_status(actor, pk, new_status)
+
     @staticmethod
     def _check_dates_for_status(reservation: Reservation, new_status: str) -> None:
         today = timezone.localdate()

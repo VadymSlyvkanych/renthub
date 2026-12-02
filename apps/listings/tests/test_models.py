@@ -6,6 +6,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import ProtectedError
 
 from apps.listings.choices import FederalState
+from apps.listings.constants.listing_constants import DESCRIPTION_MAX_LENGTH
 from apps.listings.models import Address, Listing
 
 pytestmark = pytest.mark.django_db
@@ -44,6 +45,9 @@ def test_newest_listings_come_first(listing_factory):
         {"price": Decimal("-10")},
         {"rooms": 0},
         {"rooms": 51},
+        {"property_type": "CASTLE"},
+        {"property_type": "apartment"},  # MySQL would accept it in a plain IN check
+        {"description": "x" * (DESCRIPTION_MAX_LENGTH + 1)},
     ],
 )
 def test_db_constraints_reject_invalid_values(lessor, fields):
@@ -76,6 +80,27 @@ def test_unknown_federal_state_fails_validation(listing_factory):
 
     with pytest.raises(ValidationError):
         address.full_clean()
+
+
+@pytest.mark.parametrize("value", ["XX", "by"])
+def test_db_rejects_unknown_federal_state(listing_factory, value):
+    """update() skips model validation: the CHECK constraint is the last line."""
+    address = listing_factory().address
+
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Address.objects.filter(pk=address.pk).update(federal_state=value)
+
+
+def test_description_length_limit_in_validation(listing_factory):
+    listing = listing_factory()
+    listing.description = "x" * DESCRIPTION_MAX_LENGTH
+    listing.full_clean()
+
+    listing.description += "x"
+    with pytest.raises(ValidationError) as exc_info:
+        listing.full_clean()
+
+    assert "description" in exc_info.value.message_dict
 
 
 def test_deleting_listing_deletes_its_address(listing_factory):

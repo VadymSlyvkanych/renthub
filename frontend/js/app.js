@@ -573,7 +573,7 @@ function newListingScreen() {
     <form id="listing-form" class="card stack narrow">
       <h1>Новое объявление</h1>
       <label>Заголовок <input name="title" required maxlength="200"></label>
-      <label>Описание <textarea name="description" rows="4" required></textarea></label>
+      <label>Описание <textarea name="description" rows="4" required maxlength="5000"></textarea></label>
       <div class="row">
         <label>Цена за ночь, € <input name="price" type="number" min="0.01" step="0.01" required></label>
         <label>Комнат <input name="rooms" type="number" min="1" max="50" value="1" required></label>
