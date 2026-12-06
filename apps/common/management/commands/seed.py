@@ -165,6 +165,7 @@ RESERVATIONS = [
     ("leipzig_studio", "lena", 0, 3, S.CONFIRMED, None),  # julia can check in today
     ("berlin_studio", "tom", 20, 2, S.CANCELED, None),
     ("munich_room", "sophie", 25, 6, S.REJECTED, None),
+    ("cologne_flat", "lena", 30, 2, S.EXPIRED, None),  # the lessor did not answer
 ]
 
 VIEWS = {
@@ -366,6 +367,7 @@ class Command(BaseCommand):
                 start_date=start,
                 end_date=end,
                 status=status,
+                canceled_by=R.RENTER if status == S.CANCELED else "",
                 price_per_night=listing.price,
                 total_price=ReservationService.calculate_total_price(listing, start, end),
             )

@@ -12,15 +12,19 @@ from django.db.models.lookups import In, LessThanOrEqual
 from apps.common.db_functions import Hex
 
 
-def choices_check(field: str, choices: type[TextChoices], name: str) -> CheckConstraint:
-    """The field holds exactly one of the choice values.
+def is_choice(field: str, choices: type[TextChoices]) -> In:
+    """Condition: the field holds exactly one of the choice values.
 
     Compared byte by byte via HEX(): a plain `field IN ('PENDING', ...)` would
     also accept 'pending' or 'PÉNDING' in MySQL, whose default collation ignores
     case and accents. The constraint in the migration lists the values in hex.
     """
     hex_values = sorted(value.encode().hex().upper() for value in choices.values)
-    return CheckConstraint(condition=In(Hex(field), hex_values), name=name)
+    return In(Hex(field), hex_values)
+
+
+def choices_check(field: str, choices: type[TextChoices], name: str) -> CheckConstraint:
+    return CheckConstraint(condition=is_choice(field, choices), name=name)
 
 
 def max_length_check(field: str, max_length: int, name: str) -> CheckConstraint:

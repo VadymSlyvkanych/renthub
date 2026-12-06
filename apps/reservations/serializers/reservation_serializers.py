@@ -59,6 +59,7 @@ class ReservationSerializer(serializers.ModelSerializer):
             "total_price",
             "status",
             "status_name",
+            "canceled_by",
             "has_review",
             "created_at",
             "updated_at",

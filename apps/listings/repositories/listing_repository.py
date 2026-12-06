@@ -5,8 +5,12 @@ from django.db.models.functions import Coalesce
 
 from apps.analytics.models import ListingView
 from apps.listings.models import Address, Listing
+from apps.reservations.choices import ReservationStatus
 from apps.reviews.models import Review
 from apps.users.models import User
+
+# Bookings that never took place: they don't fix what the listing is.
+FREED_STATUSES = (ReservationStatus.CANCELED, ReservationStatus.REJECTED, ReservationStatus.EXPIRED)
 
 
 class ListingRepository:
@@ -77,6 +81,14 @@ class ListingRepository:
     def has_reservations(self, listing: Listing) -> bool:
         # Reverse relation: no import of the reservations app needed.
         return listing.reservations.exists()
+
+    def has_bookings_or_reviews(self, listing: Listing) -> bool:
+        """Any booking still in play or in the past (not canceled, rejected or
+        expired), or any review."""
+        return (
+            listing.reservations.exclude(status__in=FREED_STATUSES).exists()
+            or listing.reviews.exists()
+        )
 
     def delete(self, listing: Listing) -> None:
         listing.delete()

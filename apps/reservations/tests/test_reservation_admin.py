@@ -61,7 +61,7 @@ def test_cancel_action_applies_renter_rules(admin_client_, reservation_factory):
     allowed = reservation_factory(start=10)
     too_late = reservation_factory(start=1)  # renter can't cancel later than 2 days before
 
-    response = _run_action(admin_client_, "cancel", allowed, too_late)
+    response = _run_action(admin_client_, "cancel_as_renter", allowed, too_late)
 
     allowed.refresh_from_db()
     too_late.refresh_from_db()
@@ -90,3 +90,12 @@ def test_check_in_not_before_check_in_day(admin_client_, reservation_factory):
     today.refresh_from_db()
     assert future.status == S.CONFIRMED
     assert today.status == S.CHECKED_IN
+
+
+def test_cancel_as_owner_records_the_lessor(admin_client_, reservation_factory):
+    reservation = reservation_factory(start=1, status=S.CONFIRMED)
+
+    _run_action(admin_client_, "cancel_as_owner", reservation)
+
+    reservation.refresh_from_db()
+    assert (reservation.status, reservation.canceled_by) == (S.CANCELED, "LESSOR")

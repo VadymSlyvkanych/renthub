@@ -2,6 +2,13 @@ from decimal import Decimal
 
 TITLE_MAX_LENGTH = 200
 DESCRIPTION_MAX_LENGTH = 5000
+
+# What the housing *is*: fixed once the listing has bookings or reviews, so they
+# keep describing the same place. Title, description, price and visibility stay
+# editable (the booking keeps its own price snapshot). A different place needs
+# a new listing.
+LOCKED_LISTING_FIELDS = ("property_type", "rooms")
+LOCKED_ADDRESS_FIELDS = ("federal_state", "city", "district", "street", "postal_code")
 PRICE_MAX_DIGITS = 10
 PRICE_DECIMAL_PLACES = 2
 MIN_PRICE = Decimal("0.01")

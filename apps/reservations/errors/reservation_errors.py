@@ -55,3 +55,23 @@ class CantBeCanceledError(BadRequestError):
 class CheckInTooEarlyError(BadRequestError):
     code = "CHECK_IN_TOO_EARLY"
     default_detail = "Check-in is possible from the check-in date."
+
+
+class BookingTooFarAheadError(BadRequestError):
+    code = "BOOKING_TOO_FAR_AHEAD"
+    default_detail = "Check-in can be at most 365 days from today."
+
+
+class LessorCantCancelError(BadRequestError):
+    code = "LESSOR_CANT_CANCEL"
+    default_detail = "A lessor can cancel a confirmed booking until the day before check-in."
+
+
+class CheckInTooLateError(BadRequestError):
+    code = "CHECK_IN_TOO_LATE"
+    default_detail = "Check-in can be marked only during the stay, before the check-out date."
+
+
+class ReservationExpiredError(ConflictError):
+    code = "RESERVATION_EXPIRED"
+    default_detail = "The lessor did not answer in time: the request has expired."

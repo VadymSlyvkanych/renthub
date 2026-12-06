@@ -1,18 +1,21 @@
-from datetime import date
+from datetime import date, datetime, timedelta
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
+from django.utils import timezone
 
-from apps.common.db_constraints import choices_check
+from apps.common.db_constraints import choices_check, is_choice
 from apps.listings.constants.listing_constants import PRICE_DECIMAL_PLACES, PRICE_MAX_DIGITS
 from apps.listings.models import Listing
 from apps.reservations.choices import ReservationStatus
 from apps.reservations.constants.reservation_constants import (
+    ACCEPTED_STATUSES,
     BLOCKING_STATUSES,
     MAX_NIGHTS,
     MIN_AMOUNT,
+    PENDING_RESPONSE_HOURS,
     TOTAL_PRICE_DECIMAL_PLACES,
     TOTAL_PRICE_MAX_DIGITS,
 )
@@ -22,21 +25,54 @@ from apps.reservations.errors import (
     StartDateGreaterEndDateError,
     StayTooLongError,
 )
+from apps.users.choices import RoleChoices
+
+
+def response_cutoff(now: datetime) -> datetime:
+    """PENDING requests created at or before this moment have expired."""
+    return now - timedelta(hours=PENDING_RESPONSE_HOURS)
 
 
 class ReservationQuerySet(models.QuerySet["Reservation"]):
+    """The "expired request" rule exists twice: as SQL here (lists, overlap
+    checks, the expire command) and in Python in Reservation.is_overdue()
+    (a single loaded booking). Keep them in sync."""
+
+    @staticmethod
+    def holding_q(now: datetime) -> models.Q:
+        """Bookings still in play: accepted ones, and requests within their
+        response deadline. Canceled, rejected and expired ones free their dates
+        (an overdue PENDING one too, even before expire_reservations marks it)."""
+        fresh_request = models.Q(
+            status=ReservationStatus.PENDING,
+            created_at__gt=response_cutoff(now),
+            start_date__gte=timezone.localdate(now),
+        )
+        return models.Q(status__in=ACCEPTED_STATUSES) | fresh_request
+
+    def holding(self, now: datetime | None = None) -> models.QuerySet:
+        return self.filter(self.holding_q(now or timezone.now()))
+
+    def overdue(self, now: datetime | None = None) -> models.QuerySet:
+        """PENDING requests the lessor did not answer in time: 48 hours have
+        passed or the check-in day is over."""
+        now = now or timezone.now()
+        return self.filter(status=ReservationStatus.PENDING).filter(
+            models.Q(created_at__lte=response_cutoff(now))
+            | models.Q(start_date__lt=timezone.localdate(now))
+        )
+
     def overlapping(self, listing_id: int, start_date: date, end_date: date) -> models.QuerySet:
         """Bookings of the listing that hold any night of [start_date, end_date).
 
         Two stays overlap if each starts before the other ends: check-out day ==
-        next check-in day is not an overlap. Canceled and rejected bookings
-        free their dates. Used by the booking service and by clean() (admin).
+        next check-in day is not an overlap. Used by the booking service and by
+        clean() (admin).
         """
-        return self.filter(
+        return self.holding().filter(
             listing_id=listing_id,
             start_date__lt=end_date,
             end_date__gt=start_date,
-            status__in=BLOCKING_STATUSES,
         )
 
 
@@ -65,6 +101,9 @@ class Reservation(models.Model):
         choices=ReservationStatus.choices,
         default=ReservationStatus.PENDING,
     )
+    # Who canceled the booking (set exactly when status is CANCELED): a lessor's
+    # cancellation is the lessor's fault, not the guest's.
+    canceled_by = models.CharField(max_length=10, choices=RoleChoices.choices, blank=True)
     # Snapshot of the listing's price per night at booking time: later price
     # changes do not affect existing bookings, and the total can be explained.
     price_per_night = models.DecimalField(
@@ -106,10 +145,28 @@ class Reservation(models.Model):
                 name="reservation_price_per_night_positive",
             ),
             choices_check("status", ReservationStatus, name="reservation_status_valid"),
+            # canceled_by holds a role exactly when the booking is canceled.
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        is_choice("canceled_by", RoleChoices),
+                        status=ReservationStatus.CANCELED,
+                    )
+                    | (~models.Q(status=ReservationStatus.CANCELED) & models.Q(canceled_by=""))
+                ),
+                name="reservation_canceled_by_matches_status",
+            ),
         ]
 
     def __str__(self) -> str:
         return f"#{self.pk} {self.listing_id}: {self.start_date} → {self.end_date} ({self.status})"
+
+    def is_overdue(self, now: datetime | None = None) -> bool:
+        """Python twin of ReservationQuerySet.overdue() for a loaded booking."""
+        now = now or timezone.now()
+        return self.status == ReservationStatus.PENDING and (
+            self.created_at <= response_cutoff(now) or self.start_date < timezone.localdate(now)
+        )
 
     @property
     def nights(self) -> int:

@@ -96,8 +96,12 @@ class ListingDetailController(APIView):
     @extend_schema(
         tags=["listings"],
         summary="Partially update own listing",
+        description=(
+            "Address, property type and rooms can't be changed once the listing has "
+            "bookings or reviews (409 LISTING_FIELDS_LOCKED)."
+        ),
         request=ListingWriteSerializer,
-        responses={200: ListingSerializer, **error_responses(400, 401, 403, 404)},
+        responses={200: ListingSerializer, **error_responses(400, 401, 403, 404, 409)},
     )
     def patch(self, request: Request, pk: int) -> Response:
         listing = self._get_listing(request, pk)

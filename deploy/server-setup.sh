@@ -7,6 +7,7 @@
 #
 # What it does: swap, Docker, project from GitHub, .env with random secrets,
 # boot service that keeps the site address in sync with the server's public IP,
+# hourly timer that expires unanswered booking requests,
 # starts the site (HTTPS via Caddy), demo data and an admin user.
 # Progress log: /var/log/renthub-setup.log
 set -euo pipefail
@@ -100,6 +101,34 @@ EOF
 systemctl daemon-reload
 systemctl enable renthub.service
 systemctl restart renthub.service   # runs update-address.sh now: address + docker compose up
+
+# 5b. Hourly timer: unanswered booking requests past their deadline -> EXPIRED
+echo "--- installing timer renthub-expire.timer"
+cat > /etc/systemd/system/renthub-expire.service <<EOF
+[Unit]
+Description=RentHub: expire unanswered booking requests
+After=renthub.service
+Requires=renthub.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=$APP_DIR
+ExecStart=/usr/bin/docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -T web python manage.py expire_reservations
+EOF
+cat > /etc/systemd/system/renthub-expire.timer <<EOF
+[Unit]
+Description=RentHub: expire unanswered booking requests every hour
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+systemctl daemon-reload
+systemctl enable --now renthub-expire.timer
 
 # 6. Wait until the app has applied its migrations
 COMPOSE="docker compose -f docker-compose.yml -f docker-compose.prod.yml"

@@ -1,9 +1,9 @@
 from apps.common.errors import BadRequestError, PermissionDeniedError
 
 
-class RateNotCheckedInError(BadRequestError):
-    code = "RATE_NOT_CHECKED_IN"
-    default_detail = "Only stays with status CHECKED_IN can be reviewed."
+class StayNotAcceptedError(BadRequestError):
+    code = "STAY_NOT_ACCEPTED"
+    default_detail = "Only stays the lessor confirmed can be reviewed."
 
 
 class StayNotFinishedError(BadRequestError):

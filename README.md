@@ -102,7 +102,7 @@ Invalid values or inverted ranges (`price_min > price_max`) return 400.
 | Method | Path | Access | Description |
 |---|---|---|---|
 | POST | `` | Renter group | Book: `listing_id`, `start_date` (check-in), `end_date` (check-out) |
-| GET | `my/?state=active\|completed` | authenticated | Own bookings (active: upcoming/current; completed: finished, canceled, rejected) |
+| GET | `my/?state=active\|completed` | authenticated | Own bookings (active: upcoming/current; completed: finished, canceled, rejected, expired) |
 | GET | `incoming/?status=...` | Lessor | Bookings of my listings, pending first |
 | GET | `{id}/` | renter or listing owner | Booking details (others get 404) |
 | PATCH | `{id}/status/` | renter or listing owner | `{"status": "..."}` — see transitions below |
@@ -112,19 +112,31 @@ Status transitions:
 | Who | From | To | Rule |
 |---|---|---|---|
 | renter | `PENDING`, `CONFIRMED` | `CANCELED` | at least 2 days before check-in (`CANT_BE_CANCELED`) |
-| lessor | `PENDING` | `CONFIRMED`, `REJECTED` | — |
-| lessor | `CONFIRMED` | `CHECKED_IN` | not before the check-in day (`CHECK_IN_TOO_EARLY`) |
+| lessor | `PENDING` | `CONFIRMED`, `REJECTED` | before the request expires (see below) |
+| lessor | `CONFIRMED` | `CHECKED_IN` | during the stay: from check-in day, before check-out day (`CHECK_IN_TOO_EARLY`, `CHECK_IN_TOO_LATE`) |
+| lessor | `CONFIRMED` | `CANCELED` | before the check-in day (`LESSOR_CANT_CANCEL`) |
+| system | `PENDING` | `EXPIRED` | no answer within 48 hours, or the check-in day is over |
 
 A status the role can't set → 403 `STATUS_NOT_ALLOWED_FOR_ROLE`; a transition not allowed
 from the current status → 409 `INVALID_STATUS_TRANSITION`. `REJECTED`, `CANCELED`,
-`CHECKED_IN` are final. Canceled and rejected bookings free their dates.
+`CHECKED_IN`, `EXPIRED` are final. Canceled, rejected and expired bookings free their dates.
+`canceled_by` (`RENTER`/`LESSOR`) records who canceled.
+
+**Unanswered requests expire.** A `PENDING` request the lessor did not answer within 48 hours
+(at the latest by the end of its check-in day) no longer holds its dates and can't be confirmed:
+any status change returns 409 `RESERVATION_EXPIRED` and saves `EXPIRED`.
+`uv run python manage.py expire_reservations` marks all of them `EXPIRED`; on the server it runs
+hourly (systemd timer `renthub-expire`).
 
 - `end_date` is the check-out day: 10 → 13 is 3 nights; back-to-back bookings don't overlap.
 - `price_per_night` and `total_price` (= nights × price per night) are fixed at booking time.
-- A stay is at most 90 nights (`STAY_TOO_LONG`).
+- A stay is at most 90 nights (`STAY_TOO_LONG`), check-in at most 365 days ahead (`BOOKING_TOO_FAR_AHEAD`).
 - Errors: `DATE_IN_PAST`, `START_DATE_GREATER_END_DATE` (400), `CANNOT_BOOK_OWN_LISTING` (403),
   `LISTING_NOT_FOUND` (404), `DATE_IS_OCCUPIED` (409).
 - A listing that has reservations cannot be deleted (409 `LISTING_HAS_RESERVATIONS`) — hide it.
+- Once a listing has bookings (not canceled, rejected or expired) or reviews, its address,
+  property type and rooms can't change (409 `LISTING_FIELDS_LOCKED`), so reviews keep describing
+  the same place. Title, description, price and visibility stay editable.
 
 ### Reviews (`/api/v1/reviews/`)
 
@@ -133,8 +145,10 @@ from the current status → 409 `INVALID_STATUS_TRANSITION`. `REJECTED`, `CANCEL
 | GET | `?listing_id=<id>` | public | Reviews of a listing, newest first (paginated) |
 | POST | `` | Renter group | `reservation_id`, `rating` (1–5), `comment` |
 
-Only the guest of a `CHECKED_IN` reservation can review, from the check-out day, once per
-reservation (`RATE_NOT_CHECKED_IN`, `STAY_NOT_FINISHED`, `REVIEW_ALREADY_EXISTS` → 400).
+Only the guest of a confirmed reservation (`CONFIRMED` or `CHECKED_IN`) can review, from the
+check-out day, once per reservation (`STAY_NOT_ACCEPTED`, `STAY_NOT_FINISHED`,
+`REVIEW_ALREADY_EXISTS` → 400). The check-in mark does not matter: otherwise the lessor would
+decide who may review.
 Listings include `avg_rating` (1 decimal, `null` without reviews) and `reviews_count`.
 
 ### Analytics (`/api/v1/analytics/`)
@@ -171,7 +185,8 @@ uv run python manage.py runserver
 `uv run python manage.py seed` creates demo users, 42 listings (41 active) in 14 German cities,
 bookings in every status, reviews, views and searches — enough for several pages of results
 (12 listings per page). The data is deterministic: every run creates the same set.
-`--reset` recreates it.
+`--reset` recreates it. Dates are relative to the day of seeding, and pending requests expire
+48 hours later: run `seed --reset` before a demo.
 Only users `@demo.example.com` and their data are touched. Password for all: `Demo-Pass-2026`.
 
 | Email | Role | Try |
@@ -251,8 +266,9 @@ On any existing Ubuntu server the same script can be run by hand:
 
 2 GB swap → Docker from Docker's repository → clones the project to `/opt/renthub` →
 creates `.env` with random secrets (mode 600, never overwritten) → installs the boot service
-`renthub` → starts the containers → demo data → admin user with a random password.
-Running it again is safe: finished steps are skipped.
+`renthub` and the hourly timer `renthub-expire` → starts the containers → demo data → admin
+user with a random password. Running it again is safe: finished steps are skipped (this is also
+how an existing server gets new systemd units after `git pull`).
 
 ### Stop / start and the changing IP
 

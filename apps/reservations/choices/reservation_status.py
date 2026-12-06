@@ -7,3 +7,4 @@ class ReservationStatus(models.TextChoices):
     REJECTED = "REJECTED", "Rejected"
     CANCELED = "CANCELED", "Canceled"
     CHECKED_IN = "CHECKED_IN", "Checked in"
+    EXPIRED = "EXPIRED", "Expired"  # the lessor did not answer in time

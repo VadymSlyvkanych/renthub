@@ -169,6 +169,8 @@ SPECTACULAR_SETTINGS = {
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
     "SCHEMA_PATH_PREFIX": "/api/v1",
+    # Roles appear as "role" (registration) and "canceled_by" (reservations).
+    "ENUM_NAME_OVERRIDES": {"RoleEnum": "apps.users.choices.RoleChoices"},
 }
 
 SIMPLE_JWT = {

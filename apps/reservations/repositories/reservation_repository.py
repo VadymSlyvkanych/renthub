@@ -1,14 +1,13 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
-from django.db.models import Case, Exists, IntegerField, OuterRef, QuerySet, Value, When
+from django.db.models import Case, Exists, IntegerField, OuterRef, Q, QuerySet, Value, When
 
 from apps.listings.models import Listing
-from apps.reservations.constants.reservation_constants import (
-    BLOCKING_STATUSES,
-    INCOMING_STATUS_ORDER,
-)
+from apps.reservations.choices import ReservationStatus
+from apps.reservations.constants.reservation_constants import INCOMING_STATUS_ORDER
 from apps.reservations.models import Reservation
+from apps.reservations.models.reservation import ReservationQuerySet
 from apps.reviews.models import Review
 from apps.users.models import User
 
@@ -61,12 +60,20 @@ class ReservationRepository:
     def by_user(self, user: User) -> QuerySet[Reservation]:
         return self._base_queryset().filter(user=user)
 
-    def active_of(self, queryset: QuerySet[Reservation], today: date) -> QuerySet[Reservation]:
+    @staticmethod
+    def _active_q(now: datetime, today: date) -> Q:
         # Still in play and the check-out day has not come yet.
-        return queryset.filter(status__in=BLOCKING_STATUSES, end_date__gt=today)
+        return ReservationQuerySet.holding_q(now) & Q(end_date__gt=today)
 
-    def completed_of(self, queryset: QuerySet[Reservation], today: date) -> QuerySet[Reservation]:
-        return queryset.exclude(status__in=BLOCKING_STATUSES, end_date__gt=today)
+    def active_of(
+        self, queryset: QuerySet[Reservation], now: datetime, today: date
+    ) -> QuerySet[Reservation]:
+        return queryset.filter(self._active_q(now, today))
+
+    def completed_of(
+        self, queryset: QuerySet[Reservation], now: datetime, today: date
+    ) -> QuerySet[Reservation]:
+        return queryset.exclude(self._active_q(now, today))
 
     def incoming_for_owner(self, owner: User, status: str | None) -> QuerySet[Reservation]:
         queryset = self._base_queryset().filter(listing__owner=owner)
@@ -81,7 +88,16 @@ class ReservationRepository:
         )
         return queryset.order_by(status_rank, "start_date", "id")
 
-    def update_status(self, reservation: Reservation, status: str) -> Reservation:
+    def update_status(
+        self, reservation: Reservation, status: str, canceled_by: str = ""
+    ) -> Reservation:
         reservation.status = status
-        reservation.save(update_fields=["status", "updated_at"])
+        reservation.canceled_by = canceled_by
+        reservation.save(update_fields=["status", "canceled_by", "updated_at"])
         return reservation
+
+    def expire_overdue(self, now: datetime) -> int:
+        """Mark unanswered requests past their deadline as EXPIRED. One UPDATE."""
+        return Reservation.objects.overdue(now).update(
+            status=ReservationStatus.EXPIRED, updated_at=now
+        )

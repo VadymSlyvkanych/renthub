@@ -1,8 +1,13 @@
+from datetime import timedelta
+
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status as http
 
 from apps.reservations.choices import ReservationStatus as S
+from apps.reservations.constants.reservation_constants import PENDING_RESPONSE_HOURS
+from apps.reservations.models import Reservation
 
 pytestmark = pytest.mark.django_db
 
@@ -22,8 +27,15 @@ def _ids(response):
 def renter_history(renter, reservation_factory):
     """Renter's bookings in every situation (start/nights are offsets from today)."""
     make = reservation_factory
+    unanswered = make(user=renter, start=25, status=S.PENDING)
+    Reservation.objects.filter(pk=unanswered.pk).update(
+        created_at=timezone.now() - timedelta(hours=PENDING_RESPONSE_HOURS + 1)
+    )
     return {
         "upcoming_pending": make(user=renter, start=20, status=S.PENDING),
+        # Overdue, not yet marked EXPIRED by the command: already not active.
+        "unanswered": unanswered,
+        "expired": make(user=renter, start=35, status=S.EXPIRED),
         "upcoming_confirmed": make(user=renter, start=5, status=S.CONFIRMED),
         "staying_now": make(user=renter, start=-1, nights=3, status=S.CHECKED_IN),
         "checkout_today": make(user=renter, start=-3, nights=3, status=S.CHECKED_IN),
@@ -53,7 +65,9 @@ def test_completed_reservations_newest_first(renter, auth_client_factory, renter
 
     assert _keys(renter_history, response) == [
         "rejected",
+        "expired",
         "canceled",
+        "unanswered",
         "checkout_today",
         "past_stay",
     ]

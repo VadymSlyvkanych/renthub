@@ -51,16 +51,27 @@ def test_review_allowed_on_check_out_day(reservation_factory, auth_client_factor
 # ---------- create: business rules ----------
 
 
-@pytest.mark.parametrize("not_stayed", [S.PENDING, S.CONFIRMED, S.CANCELED, S.REJECTED])
-def test_only_checked_in_stays_can_be_reviewed(
-    reservation_factory, auth_client_factory, not_stayed
+@pytest.mark.parametrize("not_accepted", [S.PENDING, S.CANCELED, S.REJECTED, S.EXPIRED])
+def test_only_confirmed_stays_can_be_reviewed(
+    reservation_factory, auth_client_factory, not_accepted
 ):
-    reservation = reservation_factory(start=-4, nights=3, status=not_stayed)
+    reservation = reservation_factory(start=-4, nights=3, status=not_accepted)
 
     response = _review(auth_client_factory(reservation.user), reservation.id)
 
     assert response.status_code == http.HTTP_400_BAD_REQUEST
-    assert response.data["error"] == "RATE_NOT_CHECKED_IN"
+    assert response.data["error"] == "STAY_NOT_ACCEPTED"
+
+
+def test_guest_reviews_even_if_lessor_did_not_mark_check_in(
+    reservation_factory, auth_client_factory
+):
+    """The lessor must not decide who can review by not marking the check-in."""
+    reservation = reservation_factory(start=-4, nights=3, status=S.CONFIRMED)
+
+    response = _review(auth_client_factory(reservation.user), reservation.id)
+
+    assert response.status_code == http.HTTP_201_CREATED, response.data
 
 
 def test_cannot_review_before_check_out(reservation_factory, auth_client_factory):

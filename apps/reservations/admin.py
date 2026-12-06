@@ -6,6 +6,7 @@ from apps.common.errors import AppError
 from apps.reservations.choices import ReservationStatus
 from apps.reservations.models import Reservation
 from apps.reservations.services import ReservationService
+from apps.users.choices import RoleChoices
 
 
 @admin.register(Reservation)
@@ -22,6 +23,7 @@ class ReservationAdmin(admin.ModelAdmin):
         "start_date",
         "end_date",
         "status",
+        "canceled_by",
         "total_price",
         "created_at",
     )
@@ -34,25 +36,30 @@ class ReservationAdmin(admin.ModelAdmin):
         "start_date",
         "end_date",
         "status",
+        "canceled_by",
         "price_per_night",
         "total_price",
         "created_at",
         "updated_at",
     )
     date_hierarchy = "start_date"
-    actions = ("confirm", "reject", "check_in", "cancel")
+    actions = ("confirm", "reject", "check_in", "cancel_as_owner", "cancel_as_renter")
 
     def has_add_permission(self, request: HttpRequest) -> bool:
         return False
 
     def _change_status(
-        self, request: HttpRequest, queryset: QuerySet[Reservation], new_status: str
+        self,
+        request: HttpRequest,
+        queryset: QuerySet[Reservation],
+        new_status: str,
+        role: str = RoleChoices.LESSOR,
     ) -> None:
         service = ReservationService()
         changed = 0
         for reservation in queryset:
             try:
-                service.change_status_on_behalf(reservation.pk, new_status)
+                service.change_status_on_behalf(reservation.pk, new_status, role)
                 changed += 1
             except AppError as error:
                 self.message_user(request, f"#{reservation.pk}: {error.detail}", messages.ERROR)
@@ -71,6 +78,10 @@ class ReservationAdmin(admin.ModelAdmin):
     def check_in(self, request: HttpRequest, queryset: QuerySet[Reservation]) -> None:
         self._change_status(request, queryset, ReservationStatus.CHECKED_IN)
 
-    @admin.action(description="Cancel (as the renter)")
-    def cancel(self, request: HttpRequest, queryset: QuerySet[Reservation]) -> None:
+    @admin.action(description="Cancel (as the listing owner)")
+    def cancel_as_owner(self, request: HttpRequest, queryset: QuerySet[Reservation]) -> None:
         self._change_status(request, queryset, ReservationStatus.CANCELED)
+
+    @admin.action(description="Cancel (as the renter)")
+    def cancel_as_renter(self, request: HttpRequest, queryset: QuerySet[Reservation]) -> None:
+        self._change_status(request, queryset, ReservationStatus.CANCELED, RoleChoices.RENTER)

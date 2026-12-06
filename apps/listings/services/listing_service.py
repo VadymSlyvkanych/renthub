@@ -6,7 +6,12 @@ from django.db.models import ProtectedError, QuerySet
 
 from apps.analytics.services import SearchHistoryService, ViewTrackingService
 from apps.listings.constants.filter_constants import SEARCH
-from apps.listings.errors import ListingHasReservationsError, ListingNotFoundError
+from apps.listings.constants.listing_constants import LOCKED_ADDRESS_FIELDS, LOCKED_LISTING_FIELDS
+from apps.listings.errors import (
+    ListingFieldsLockedError,
+    ListingHasReservationsError,
+    ListingNotFoundError,
+)
 from apps.listings.filters import ListingFilter
 from apps.listings.models import Listing
 from apps.listings.repositories import ListingRepository
@@ -59,8 +64,28 @@ class ListingService:
     def update(self, listing: Listing, data: dict[str, Any]) -> Listing:
         fields = dict(data)
         address_fields = fields.pop("address", {})
+        if self._changes_locked_fields(listing, fields, address_fields) and self.is_locked(listing):
+            raise ListingFieldsLockedError()
         with transaction.atomic():
             return self.repository.update(listing, fields, address_fields)
+
+    def is_locked(self, listing: Listing) -> bool:
+        """Address, property type and rooms are fixed once the listing has
+        bookings or reviews: they must keep describing the same place."""
+        return self.repository.has_bookings_or_reviews(listing)
+
+    @staticmethod
+    def _changes_locked_fields(
+        listing: Listing, fields: dict[str, Any], address_fields: dict[str, Any]
+    ) -> bool:
+        # Sending the current value is not a change (clients often send the whole form).
+        return any(
+            name in fields and fields[name] != getattr(listing, name)
+            for name in LOCKED_LISTING_FIELDS
+        ) or any(
+            name in address_fields and address_fields[name] != getattr(listing.address, name)
+            for name in LOCKED_ADDRESS_FIELDS
+        )
 
     def set_availability(self, listing: Listing, is_active: bool) -> Listing:
         return self.repository.set_active(listing, is_active)

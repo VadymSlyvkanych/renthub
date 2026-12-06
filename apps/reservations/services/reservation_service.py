@@ -12,18 +12,23 @@ from apps.reservations.choices import ReservationStatus
 from apps.reservations.constants.reservation_constants import (
     CANCELLATION_DEADLINE_DAYS,
     LESSOR_TRANSITIONS,
+    MAX_ADVANCE_DAYS,
     MAX_NIGHTS,
     RENTER_TRANSITIONS,
     STATE_ACTIVE,
     STATE_COMPLETED,
 )
 from apps.reservations.errors import (
+    BookingTooFarAheadError,
     CannotBookOwnListingError,
     CantBeCanceledError,
     CheckInTooEarlyError,
+    CheckInTooLateError,
     DateInPastError,
     DateIsOccupiedError,
     InvalidStatusTransitionError,
+    LessorCantCancelError,
+    ReservationExpiredError,
     ReservationNotFoundError,
     StartDateGreaterEndDateError,
     StatusNotAllowedForRoleError,
@@ -31,6 +36,7 @@ from apps.reservations.errors import (
 )
 from apps.reservations.models import Reservation
 from apps.reservations.repositories import ReservationRepository
+from apps.users.choices import RoleChoices
 from apps.users.models import User
 
 
@@ -76,13 +82,14 @@ class ReservationService:
 
     def list_for_renter(self, user: User, state: str | None) -> QuerySet[Reservation]:
         """Own reservations. active: upcoming/current stays, soonest first;
-        completed: finished, canceled or rejected, newest first."""
+        completed: finished, canceled, rejected or expired, newest first."""
         queryset = self.repository.by_user(user)
-        today = timezone.localdate()
+        now = timezone.now()
+        today = timezone.localdate(now)
         if state == STATE_ACTIVE:
-            return self.repository.active_of(queryset, today).order_by("start_date", "id")
+            return self.repository.active_of(queryset, now, today).order_by("start_date", "id")
         if state == STATE_COMPLETED:
-            return self.repository.completed_of(queryset, today).order_by("-start_date", "-id")
+            return self.repository.completed_of(queryset, now, today).order_by("-start_date", "-id")
         return queryset.order_by("-start_date", "-id")
 
     def list_incoming(self, owner: User, status: str | None) -> QuerySet[Reservation]:
@@ -99,41 +106,62 @@ class ReservationService:
             if reservation is None or not self._is_participant(reservation, user):
                 raise ReservationNotFoundError()
 
-            is_renter = reservation.user_id == user.pk
-            transitions = RENTER_TRANSITIONS if is_renter else LESSOR_TRANSITIONS
+            role = RoleChoices.RENTER if reservation.user_id == user.pk else RoleChoices.LESSOR
+            transitions = RENTER_TRANSITIONS if role == RoleChoices.RENTER else LESSOR_TRANSITIONS
             allowed_for_role = set().union(*transitions.values())
             if new_status not in allowed_for_role:
                 raise StatusNotAllowedForRoleError()
-            if new_status not in transitions.get(reservation.status, set()):
-                raise InvalidStatusTransitionError(
-                    f"Cannot change status from {reservation.status} to {new_status}."
-                )
 
-            self._check_dates_for_status(reservation, new_status)
-            return self.repository.update_status(reservation, new_status)
+            # An unanswered request past its deadline can't be confirmed or
+            # canceled any more: record that it expired, then report it.
+            expired = reservation.is_overdue()
+            if expired:
+                self.repository.update_status(reservation, ReservationStatus.EXPIRED)
+            else:
+                if new_status not in transitions.get(reservation.status, set()):
+                    raise InvalidStatusTransitionError(
+                        f"Cannot change status from {reservation.status} to {new_status}."
+                    )
+                self._check_dates_for_status(reservation, new_status, role)
+                canceled_by = role if new_status == ReservationStatus.CANCELED else ""
+                return self.repository.update_status(reservation, new_status, canceled_by)
+        # Raised after the commit, so the EXPIRED status is saved.
+        raise ReservationExpiredError()
 
-    def change_status_on_behalf(self, pk: int, new_status: str) -> Reservation:
-        """Status change from the admin site, with all the usual rules.
-
-        Applied as the participant who may make this change: cancel as the
-        renter, confirm / reject / check in as the listing owner.
-        """
+    def change_status_on_behalf(self, pk: int, new_status: str, role: str) -> Reservation:
+        """Status change from the admin site, with all the usual rules: applied
+        as the renter or as the listing owner (role)."""
         reservation = self.repository.get_by_id(pk)
         if reservation is None:
             raise ReservationNotFoundError()
-        renter_statuses = set().union(*RENTER_TRANSITIONS.values())
-        actor = reservation.user if new_status in renter_statuses else reservation.listing.owner
+        actor = reservation.user if role == RoleChoices.RENTER else reservation.listing.owner
         return self.change_status(actor, pk, new_status)
 
+    def expire_overdue(self) -> int:
+        """Mark PENDING requests the lessor did not answer in time as EXPIRED.
+
+        Run periodically (manage.py expire_reservations). Between runs an overdue
+        request already frees its dates and can't be confirmed: the same rule is
+        applied when reading.
+        """
+        return self.repository.expire_overdue(timezone.now())
+
     @staticmethod
-    def _check_dates_for_status(reservation: Reservation, new_status: str) -> None:
+    def _check_dates_for_status(reservation: Reservation, new_status: str, role: str) -> None:
         today = timezone.localdate()
         if new_status == ReservationStatus.CANCELED:
-            deadline = reservation.start_date - timedelta(days=CANCELLATION_DEADLINE_DAYS)
-            if today > deadline:
-                raise CantBeCanceledError()
-        if new_status == ReservationStatus.CHECKED_IN and today < reservation.start_date:
-            raise CheckInTooEarlyError()
+            if role == RoleChoices.RENTER:
+                deadline = reservation.start_date - timedelta(days=CANCELLATION_DEADLINE_DAYS)
+                if today > deadline:
+                    raise CantBeCanceledError()
+            elif today >= reservation.start_date:
+                raise LessorCantCancelError()
+        if new_status == ReservationStatus.CHECKED_IN:
+            # Only during the stay: from the check-in day to the night before check-out.
+            if today < reservation.start_date:
+                raise CheckInTooEarlyError()
+            if today >= reservation.end_date:
+                raise CheckInTooLateError()
 
     @staticmethod
     def _is_participant(reservation: Reservation, user: User | AnonymousUser) -> bool:
@@ -153,8 +181,11 @@ class ReservationService:
     @staticmethod
     def _validate_dates(start_date: date, end_date: date) -> None:
         # "Today" in the project time zone (Europe/Berlin), not the server's UTC date.
-        if start_date < timezone.localdate():
+        today = timezone.localdate()
+        if start_date < today:
             raise DateInPastError()
+        if (start_date - today).days > MAX_ADVANCE_DAYS:
+            raise BookingTooFarAheadError()
         if start_date >= end_date:
             raise StartDateGreaterEndDateError()
         if (end_date - start_date).days > MAX_NIGHTS:

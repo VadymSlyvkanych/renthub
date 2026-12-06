@@ -1,13 +1,13 @@
 from apps.reviews.errors.review_errors import (
     OnlyGuestCanReviewError,
-    RateNotCheckedInError,
     ReviewAlreadyExistsError,
+    StayNotAcceptedError,
     StayNotFinishedError,
 )
 
 __all__ = [
     "OnlyGuestCanReviewError",
-    "RateNotCheckedInError",
+    "StayNotAcceptedError",
     "ReviewAlreadyExistsError",
     "StayNotFinishedError",
 ]

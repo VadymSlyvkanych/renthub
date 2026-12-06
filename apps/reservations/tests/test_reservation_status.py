@@ -16,8 +16,12 @@ ALLOWED = {
     ("lessor", S.PENDING, S.CONFIRMED),
     ("lessor", S.PENDING, S.REJECTED),
     ("lessor", S.CONFIRMED, S.CHECKED_IN),
+    ("lessor", S.CONFIRMED, S.CANCELED),
 }
-ROLE_TARGETS = {"renter": {S.CANCELED}, "lessor": {S.CONFIRMED, S.REJECTED, S.CHECKED_IN}}
+ROLE_TARGETS = {
+    "renter": {S.CANCELED},
+    "lessor": {S.CONFIRMED, S.REJECTED, S.CHECKED_IN, S.CANCELED},
+}
 
 ALL_CASES = list(itertools.product(["renter", "lessor"], list(S), list(S)))
 
@@ -66,7 +70,7 @@ def test_transition_table(make_reservation, role, current, target):
 
 
 def test_transition_table_covers_every_combination():
-    assert len(ALL_CASES) == 2 * 5 * 5
+    assert len(ALL_CASES) == 2 * 6 * 6
 
 
 # ---------- time rules ----------
@@ -99,6 +103,52 @@ def test_check_in_not_before_check_in_day(make_reservation, check_in_offset, all
     else:
         assert response.status_code == http.HTTP_400_BAD_REQUEST
         assert response.data["error"] == "CHECK_IN_TOO_EARLY"
+
+
+@pytest.mark.parametrize(
+    ("check_in_offset", "nights", "allowed"),
+    [(-2, 3, True), (-3, 3, False), (-5, 3, False)],  # check-out: tomorrow, today, 2 days ago
+)
+def test_check_in_only_before_check_out_day(
+    make_reservation, reservation_factory, auth_client_factory, check_in_offset, nights, allowed
+):
+    reservation = reservation_factory(status=S.CONFIRMED, start=check_in_offset, nights=nights)
+    client = auth_client_factory(reservation.listing.owner)
+
+    response = client.patch(status_url(reservation.id), {"status": S.CHECKED_IN})
+
+    if allowed:
+        assert response.status_code == http.HTTP_200_OK
+    else:
+        assert response.status_code == http.HTTP_400_BAD_REQUEST
+        assert response.data["error"] == "CHECK_IN_TOO_LATE"
+
+
+@pytest.mark.parametrize(("days_before_check_in", "allowed"), [(5, True), (1, True), (0, False)])
+def test_lessor_cancels_confirmed_until_day_before_check_in(
+    make_reservation, days_before_check_in, allowed
+):
+    reservation, clients = make_reservation(S.CONFIRMED, start=days_before_check_in)
+
+    response = clients["lessor"].patch(status_url(reservation.id), {"status": S.CANCELED})
+
+    reservation.refresh_from_db()
+    if allowed:
+        assert response.status_code == http.HTTP_200_OK
+        assert response.data["canceled_by"] == "LESSOR"
+        assert reservation.canceled_by == "LESSOR"
+    else:
+        assert response.status_code == http.HTTP_400_BAD_REQUEST
+        assert response.data["error"] == "LESSOR_CANT_CANCEL"
+        assert reservation.status == S.CONFIRMED
+
+
+def test_renter_cancellation_is_recorded(make_reservation):
+    reservation, clients = make_reservation(S.PENDING)
+
+    response = clients["renter"].patch(status_url(reservation.id), {"status": S.CANCELED})
+
+    assert response.data["canceled_by"] == "RENTER"
 
 
 # ---------- who may change ----------

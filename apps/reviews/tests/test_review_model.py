@@ -70,7 +70,7 @@ def test_clean_rejects_other_listing(finished_stay, listing_factory):
 @pytest.mark.parametrize(
     ("start", "status", "message"),
     [
-        (-4, S.CONFIRMED, "CHECKED_IN"),
+        (-4, S.REJECTED, "confirmed"),
         (-1, S.CHECKED_IN, "check-out date"),  # stay ends in two days
     ],
 )
@@ -92,8 +92,8 @@ def test_admin_takes_listing_and_user_from_reservation(admin_client_, finished_s
     assert (review.listing, review.user) == (finished_stay.listing, finished_stay.user)
 
 
-def test_admin_rejects_review_of_stay_without_check_in(admin_client_, reservation_factory):
-    reservation = reservation_factory(start=-4, nights=3, status=S.CONFIRMED)
+def test_admin_rejects_review_of_canceled_stay(admin_client_, reservation_factory):
+    reservation = reservation_factory(start=-4, nights=3, status=S.CANCELED)
 
     response = admin_client_.post(
         ADD_URL, {"reservation": reservation.pk, "rating": 5, "comment": "Nice"}

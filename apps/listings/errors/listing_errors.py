@@ -13,3 +13,11 @@ class ListingHasReservationsError(ConflictError):
         "The listing has reservations and cannot be deleted. "
         'Hide it instead: PATCH /listings/{id}/availability/ {"is_active": false}.'
     )
+
+
+class ListingFieldsLockedError(ConflictError):
+    code = "LISTING_FIELDS_LOCKED"
+    default_detail = (
+        "The listing has bookings or reviews: its address, property type and rooms "
+        "can't be changed. Create a new listing for a different place."
+    )

@@ -6,14 +6,14 @@ from django.utils import timezone
 
 from apps.common.db_constraints import max_length_check
 from apps.listings.models import Listing
-from apps.reservations.choices import ReservationStatus
+from apps.reservations.constants.reservation_constants import ACCEPTED_STATUSES
 from apps.reservations.models import Reservation
 from apps.reviews.constants.review_constants import (
     COMMENT_MAX_LENGTH,
     MAX_RATING,
     MIN_RATING,
 )
-from apps.reviews.errors import RateNotCheckedInError, StayNotFinishedError
+from apps.reviews.errors import StayNotAcceptedError, StayNotFinishedError
 
 
 class Review(models.Model):
@@ -74,7 +74,7 @@ class Review(models.Model):
         # Otherwise the review would count in another listing's rating.
         if (self.listing_id, self.user_id) != (reservation.listing_id, reservation.user_id):
             raise ValidationError("Listing and author must be those of the reservation.")
-        if reservation.status != ReservationStatus.CHECKED_IN:
-            raise ValidationError(RateNotCheckedInError.default_detail)
+        if reservation.status not in ACCEPTED_STATUSES:
+            raise ValidationError(StayNotAcceptedError.default_detail)
         if reservation.end_date > timezone.localdate():
             raise ValidationError(StayNotFinishedError.default_detail)

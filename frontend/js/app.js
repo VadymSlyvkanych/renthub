@@ -19,8 +19,10 @@ const ORDERINGS = {
 };
 const STATUS_LABELS = {
   PENDING: "Ожидает", CONFIRMED: "Подтверждена", REJECTED: "Отклонена",
-  CANCELED: "Отменена", CHECKED_IN: "Заселение",
+  CANCELED: "Отменена", CHECKED_IN: "Заселение", EXPIRED: "Истекла",
 };
+// Who canceled (Reservation.canceled_by).
+const CANCELED_BY_LABELS = { RENTER: "гостем", LESSOR: "арендодателем" };
 const CANCELLATION_DEADLINE_DAYS = 2;
 const DEMO_PASSWORD = "Demo-Pass-2026";
 const DEMO_ACCOUNTS = [
@@ -42,14 +44,19 @@ const ERROR_MESSAGES = {
   STAY_TOO_LONG: "Забронировать можно не больше чем на 90 ночей.",
   DATE_IS_OCCUPIED: "Эти даты уже заняты.",
   CANNOT_BOOK_OWN_LISTING: "Нельзя бронировать своё объявление.",
+  BOOKING_TOO_FAR_AHEAD: "Бронировать можно не больше чем на год вперёд.",
   CANT_BE_CANCELED: "Отменить можно не позже чем за 2 дня до заезда.",
+  LESSOR_CANT_CANCEL: "Арендодатель может отменить бронь только до дня заезда.",
+  RESERVATION_EXPIRED: "Заявка истекла: арендодатель не ответил вовремя.",
   CHECK_IN_TOO_EARLY: "Заселение возможно с дня заезда.",
+  CHECK_IN_TOO_LATE: "Отметить заселение можно только до дня выезда.",
   INVALID_STATUS_TRANSITION: "Из текущего статуса так нельзя.",
   STATUS_NOT_ALLOWED_FOR_ROLE: "Ваша роль не может поставить такой статус.",
-  RATE_NOT_CHECKED_IN: "Отзыв можно оставить только после заселения.",
+  STAY_NOT_ACCEPTED: "Отзыв можно оставить только о подтверждённой поездке.",
   STAY_NOT_FINISHED: "Отзыв можно оставить с дня выезда.",
   REVIEW_ALREADY_EXISTS: "Вы уже оставили отзыв об этой поездке.",
   LISTING_HAS_RESERVATIONS: "У объявления есть брони — его можно только скрыть.",
+  LISTING_FIELDS_LOCKED: "У объявления есть брони или отзывы: адрес, тип и комнаты менять нельзя.",
   LISTING_NOT_FOUND: "Объявление не найдено.",
   PERMISSION_DENIED: "Недостаточно прав.",
   NOT_AUTHENTICATED: "Войдите в аккаунт.",
@@ -485,7 +492,7 @@ async function bookingsScreen(state = "active") {
 function renterBookingCard(booking) {
   const today = todayIso();
   const canCancel = ["PENDING", "CONFIRMED"].includes(booking.status) && daysBetween(today, booking.start_date) >= CANCELLATION_DEADLINE_DAYS;
-  const canReview = booking.status === "CHECKED_IN" && booking.end_date <= today && !booking.has_review;
+  const canReview = ["CONFIRMED", "CHECKED_IN"].includes(booking.status) && booking.end_date <= today && !booking.has_review;
   return `
     <div class="card booking-card">
       ${bookingSummary(booking)}
@@ -508,6 +515,7 @@ function bookingSummary(booking, { showGuest = false } = {}) {
       <a href="#/listing/${booking.listing.id}"><strong>${escapeHtml(booking.listing.title)}</strong></a>
       ${statusBadge(booking.status)}
     </div>
+    ${booking.canceled_by ? `<p class="muted">Отменена ${CANCELED_BY_LABELS[booking.canceled_by] ?? ""}</p>` : ""}
     <p class="muted">${formatDate(booking.start_date)} → ${formatDate(booking.end_date)} · ${booking.nights} ноч. × ${money(booking.price_per_night)} = ${money(booking.total_price)}
       ${showGuest ? ` · гость: <strong>${escapeHtml(booking.guest.first_name)}</strong>` : ""}</p>`;
 }
@@ -533,7 +541,8 @@ async function incomingScreen(status = "") {
   box.addEventListener("click", async (event) => {
     const button = event.target.closest("[data-status]");
     if (!button) return;
-    const messages = { CONFIRMED: "Бронь подтверждена", REJECTED: "Бронь отклонена", CHECKED_IN: "Гость заселён" };
+    const messages = { CONFIRMED: "Бронь подтверждена", REJECTED: "Бронь отклонена", CHECKED_IN: "Гость заселён", CANCELED: "Бронь отменена" };
+    if (button.dataset.status === "CANCELED" && !confirm("Отменить подтверждённую бронь? Гость получит отказ.")) return;
     if (await act(button, () => api.setBookingStatus(button.dataset.id, button.dataset.status), messages[button.dataset.status])) {
       incomingScreen(status);
     }
@@ -546,8 +555,12 @@ function lessorBookingCard(booking) {
     actions.push(`<button class="button" data-id="${booking.id}" data-status="CONFIRMED">Подтвердить</button>`);
     actions.push(`<button class="button button--danger" data-id="${booking.id}" data-status="REJECTED">Отклонить</button>`);
   }
-  if (booking.status === "CONFIRMED" && booking.start_date <= todayIso()) {
+  const today = todayIso();
+  if (booking.status === "CONFIRMED" && booking.start_date <= today && today < booking.end_date) {
     actions.push(`<button class="button" data-id="${booking.id}" data-status="CHECKED_IN">Заселить</button>`);
+  }
+  if (booking.status === "CONFIRMED" && today < booking.start_date) {
+    actions.push(`<button class="button button--danger" data-id="${booking.id}" data-status="CANCELED">Отменить</button>`);
   }
   return `<div class="card booking-card">${bookingSummary(booking, { showGuest: true })}<div class="actions">${actions.join("")}</div></div>`;
 }

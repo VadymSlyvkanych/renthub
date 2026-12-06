@@ -3,12 +3,12 @@ from django.db.models import QuerySet
 from django.utils import timezone
 
 from apps.listings.services import ListingService
-from apps.reservations.choices import ReservationStatus
+from apps.reservations.constants.reservation_constants import ACCEPTED_STATUSES
 from apps.reservations.services import ReservationService
 from apps.reviews.errors import (
     OnlyGuestCanReviewError,
-    RateNotCheckedInError,
     ReviewAlreadyExistsError,
+    StayNotAcceptedError,
     StayNotFinishedError,
 )
 from apps.reviews.models import Review
@@ -28,14 +28,15 @@ class ReviewService:
         self.listing_service = listing_service or ListingService()
 
     def create(self, user: User, reservation_id: int, rating: int, comment: str) -> Review:
-        """Only the guest who actually stayed (CHECKED_IN, check-out day reached)
-        can review, once per reservation."""
+        """The guest of a confirmed stay can review it from the check-out day,
+        once per reservation. Whether the lessor marked the check-in does not
+        matter: otherwise the lessor would decide which guests may review."""
         # Strangers get 404 (same visibility rule as for reservations).
         reservation = self.reservation_service.get_for_participant(reservation_id, user)
         if reservation.user_id != user.pk:
             raise OnlyGuestCanReviewError()
-        if reservation.status != ReservationStatus.CHECKED_IN:
-            raise RateNotCheckedInError()
+        if reservation.status not in ACCEPTED_STATUSES:
+            raise StayNotAcceptedError()
         if reservation.end_date > timezone.localdate():
             raise StayNotFinishedError()
         if self.repository.exists_for_reservation(reservation.pk):

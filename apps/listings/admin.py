@@ -1,6 +1,8 @@
 from django.contrib import admin
 
+from apps.listings.constants.listing_constants import LOCKED_ADDRESS_FIELDS, LOCKED_LISTING_FIELDS
 from apps.listings.models import Address, Listing
+from apps.listings.services import ListingService
 from apps.users.constants.roles import LESSOR_GROUP
 from apps.users.models import User
 
@@ -10,6 +12,12 @@ class AddressInline(admin.StackedInline):
     min_num = 1  # every listing must have an address
     max_num = 1
     can_delete = False
+
+    def get_readonly_fields(self, request, obj: Listing | None = None):
+        # obj is the listing being edited (same rule as ListingService.update).
+        if obj is not None and ListingService().is_locked(obj):
+            return LOCKED_ADDRESS_FIELDS
+        return super().get_readonly_fields(request, obj)
 
 
 @admin.register(Listing)
@@ -30,6 +38,11 @@ class ListingAdmin(admin.ModelAdmin):
     search_fields = ("title", "description", "address__city", "owner__email")
     list_select_related = ("owner", "address")
     readonly_fields = ("created_at", "updated_at")
+
+    def get_readonly_fields(self, request, obj: Listing | None = None):
+        if obj is not None and ListingService().is_locked(obj):
+            return (*self.readonly_fields, *LOCKED_LISTING_FIELDS)
+        return self.readonly_fields
 
     @admin.display(description="City", ordering="address__city")
     def city(self, obj: Listing) -> str:
