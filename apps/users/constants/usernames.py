@@ -1,14 +1,8 @@
 """Usernames: a second way to log in besides the email."""
 
-USERNAME_MIN_LENGTH = 3
-USERNAME_MAX_LENGTH = 30
-# Stored lowercase. Starts with a letter; letters, digits, "_", "." and "-".
-# No "@": a login string with "@" is always an email, without it a username.
-USERNAME_REGEX = rf"^[a-z][a-z0-9_.-]{{{USERNAME_MIN_LENGTH - 1},{USERNAME_MAX_LENGTH - 1}}}$"
-USERNAME_HELP = (
-    f"{USERNAME_MIN_LENGTH}-{USERNAME_MAX_LENGTH} characters: latin letters, digits, "
-    '"_", "." or "-", starting with a letter.'
-)
-# Generated usernames (no username given at registration): from the email's
-# local part; too short ones get this prefix.
+# A login string with "@" is an email, without it a username; so a username
+# can't contain it (checked at registration).
+EMAIL_MARK = "@"
+# Generated usernames (none given at registration) come from the email's local
+# part; if nothing usable is left, from this word.
 GENERATED_USERNAME_PREFIX = "user"

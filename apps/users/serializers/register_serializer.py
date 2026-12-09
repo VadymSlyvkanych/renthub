@@ -1,16 +1,14 @@
 from typing import Any
 
 from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.validators import UnicodeUsernameValidator
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
-from apps.users.constants.usernames import (
-    USERNAME_HELP,
-    USERNAME_MAX_LENGTH,
-    USERNAME_MIN_LENGTH,
-    USERNAME_REGEX,
-)
+from apps.users.constants.usernames import EMAIL_MARK
 from apps.users.models import User
+
+USERNAME_MAX_LENGTH = User._meta.get_field("username").max_length
 
 
 class RegisterSerializer(serializers.Serializer):
@@ -20,14 +18,12 @@ class RegisterSerializer(serializers.Serializer):
     first_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
     last_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
     email = serializers.EmailField(max_length=254)
-    # Optional: generated from the email if not given.
-    username = serializers.RegexField(
-        USERNAME_REGEX,
+    # Optional: generated from the email if not given. Django's own rules
+    # (letters, digits, . + - _ and @), but no "@" here: see EMAIL_MARK.
+    username = serializers.CharField(
         required=False,
-        min_length=USERNAME_MIN_LENGTH,
         max_length=USERNAME_MAX_LENGTH,
-        help_text=USERNAME_HELP,
-        error_messages={"invalid": USERNAME_HELP},
+        validators=[UnicodeUsernameValidator()],
     )
     password = serializers.CharField(write_only=True, trim_whitespace=False)
     # No role here: every new user gets both roles (UserService.register).
@@ -36,14 +32,18 @@ class RegisterSerializer(serializers.Serializer):
         return value.strip()
 
     def to_internal_value(self, data):
-        # Normalize before the format check: "AnnaS" is accepted as "annas";
-        # an empty one means "not given" (generated from the email).
+        # An empty username means "not given" (generated from the email).
         if isinstance(data, dict) and isinstance(data.get("username"), str):
-            username = User.objects.normalize_username(data["username"])
+            username = data["username"].strip()
             data = {key: value for key, value in data.items() if key != "username"}
             if username:
                 data["username"] = username
         return super().to_internal_value(data)
+
+    def validate_username(self, value: str) -> str:
+        if EMAIL_MARK in value:
+            raise serializers.ValidationError('A username can\'t contain "@".')
+        return value
 
     def validate_email(self, value: str) -> str:
         # Normalize early so the duplicate check and the response use the final form.

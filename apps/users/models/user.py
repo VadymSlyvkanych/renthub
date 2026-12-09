@@ -1,19 +1,10 @@
-import re
-
 from django.contrib.auth.models import AbstractUser
-from django.core.validators import MinLengthValidator, RegexValidator
 from django.db import models
 from django.db.models.functions import Lower
 from django.db.models.lookups import Exact
 
 from apps.common.db_functions import Hex
 from apps.users.constants import GROUP_TO_ROLE, ROLE_TO_GROUP
-from apps.users.constants.usernames import (
-    USERNAME_HELP,
-    USERNAME_MAX_LENGTH,
-    USERNAME_MIN_LENGTH,
-    USERNAME_REGEX,
-)
 from apps.users.models.managers import UserManager
 
 
@@ -24,26 +15,14 @@ class User(AbstractUser):
     both roles and roles can be managed in the admin.
     """
 
-    # Django's AbstractUser.username is replaced: other rules (no "@", no
-    # spaces, lowercase) and generated from the email if not given.
-    username = models.CharField(
-        max_length=USERNAME_MAX_LENGTH,
-        unique=True,
-        validators=[
-            MinLengthValidator(USERNAME_MIN_LENGTH),
-            # Any case here ("Boss" in createsuperuser); stored lowercase (save()).
-            RegexValidator(USERNAME_REGEX, USERNAME_HELP, flags=re.IGNORECASE),
-        ],
-        help_text=USERNAME_HELP,
-    )
     email = models.EmailField(unique=True)
 
-    # The main identifier (createsuperuser, admin login label); a username
-    # works for logging in too.
+    # username comes from AbstractUser (unique, required). The email is the
+    # main identifier (createsuperuser, admin login label); the username works
+    # for logging in too and is the name shown to other users.
     USERNAME_FIELD = "email"
-    # createsuperuser asks for these besides the email; the username is the
-    # name shown to other users (first_name is optional).
-    REQUIRED_FIELDS = ["username"]
+    # Nothing else is asked by createsuperuser: the username is made from the email.
+    REQUIRED_FIELDS: list[str] = []
 
     objects = UserManager()
 
@@ -63,12 +42,10 @@ class User(AbstractUser):
             # 2) uniqueness ignoring case (a plain unique index is case-sensitive
             #    in SQLite/PostgreSQL; MySQL depends on the collation).
             models.UniqueConstraint(Lower("email"), name="user_email_unique_ci"),
-            # Usernames are stored lowercase too, so the plain unique index is
-            # already case-insensitive ("Anna" and "anna" are one name).
-            models.CheckConstraint(
-                condition=Exact(Hex("username"), Hex(Lower("username"))),
-                name="user_username_lowercase",
-            ),
+            # Usernames are unique ignoring case: MySQL compares strings without
+            # case anyway, SQLite doesn't; this makes both behave the same
+            # ("Anna" and "anna" can't be two users).
+            models.UniqueConstraint(Lower("username"), name="user_username_unique_ci"),
         ]
 
     @property
@@ -97,9 +74,9 @@ class User(AbstractUser):
         super().save(*args, **kwargs)
 
     def _normalize_or_generate_username(self) -> None:
-        # Lowercase; an empty one (admin form, create() without it) is made
-        # from the email, so every write path gets a valid username.
-        self.username = UserManager.normalize_username(self.username)
+        # An empty one (admin form, create() without it) is made from the
+        # email, so every write path gets a username.
+        self.username = (self.username or "").strip()
         if not self.username and self.email:
             self.username = User.objects.generate_username(self.email)
 

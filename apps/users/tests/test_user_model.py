@@ -1,6 +1,6 @@
 import pytest
 from django.contrib.auth import authenticate
-from django.core.management import CommandError, call_command
+from django.core.management import call_command
 
 from apps.users.models import User
 
@@ -41,20 +41,13 @@ def test_createsuperuser_command_lowercases_email(monkeypatch):
         "createsuperuser",
         interactive=False,
         email="Boss@Example.com",
-        username="Boss",
         verbosity=0,
     )
 
+    # Only the email and the password are asked; the username comes from the email.
     assert User.objects.filter(
         email="boss@example.com", username="boss", is_superuser=True
     ).exists()
-
-
-def test_createsuperuser_asks_for_username_not_name(monkeypatch):
-    monkeypatch.setenv("DJANGO_SUPERUSER_PASSWORD", PASSWORD)
-
-    with pytest.raises(CommandError, match="--username"):
-        call_command("createsuperuser", interactive=False, email="boss@example.com", verbosity=0)
 
 
 def test_save_normalizes_email_on_update():

@@ -487,8 +487,8 @@ function loginScreen() {
         <form id="register-form" class="stack">
           <label>Email <input name="email" type="email" required autocomplete="email"></label>
           <label>Имя пользователя <small class="muted">(необязательно, иначе из email)</small>
-            <input name="username" minlength="3" maxlength="30" pattern="[A-Za-z][A-Za-z0-9_.\-]{2,29}"
-              title="3–30 символов: латинские буквы, цифры, _ . -, начиная с буквы" autocomplete="username"></label>
+            <input name="username" maxlength="150" pattern="[^@\\s]+"
+              title="Буквы, цифры и . + - _ (без @ и пробелов)" autocomplete="username"></label>
           <label>Пароль <input name="password" type="password" required minlength="8" autocomplete="new-password"></label>
           <p class="muted">Аккаунт сразу может и снимать, и сдавать жильё.</p>
           <button class="button" type="submit">Создать аккаунт</button>

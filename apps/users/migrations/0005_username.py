@@ -1,16 +1,8 @@
 import re
 
-import django.core.validators
+import django.contrib.auth.validators
 import django.db.models.functions.text
-import django.db.models.lookups
 from django.db import migrations, models
-
-import apps.common.db_functions
-
-USERNAME_REGEX = "^[a-z][a-z0-9_.-]{2,29}$"
-USERNAME_HELP = (
-    '3-30 characters: latin letters, digits, "_", "." or "-", starting with a letter.'
-)
 
 
 def fill_usernames(apps, schema_editor):
@@ -22,23 +14,23 @@ def fill_usernames(apps, schema_editor):
     User = apps.get_model("users", "User")
     taken = set()
     for user in User.objects.order_by("id"):
-        base = re.sub(r"[^a-z0-9_.-]", "", user.email.lower().split("@")[0])
-        if not base[:1].isalpha():
-            base = "user" + base
-        base = base.ljust(3, "0")
+        base = re.sub(r"[^\w.+-]", "", user.email.lower().split("@")[0]) or "user"
         number = 1
         while True:
             suffix = "" if number == 1 else str(number)
-            candidate = base[: 30 - len(suffix)] + suffix
-            if candidate not in taken:
+            candidate = base[: 150 - len(suffix)] + suffix
+            if candidate.lower() not in taken:
                 break
             number += 1
-        taken.add(candidate)
+        taken.add(candidate.lower())
         user.username = candidate
         user.save(update_fields=["username"])
 
 
 class Migration(migrations.Migration):
+    """Bring back Django's own username field (removed in 0001) as a second
+    login, unique ignoring case."""
+
     dependencies = [
         ("users", "0004_email_lowercase_check_hex"),
     ]
@@ -47,34 +39,26 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="user",
             name="username",
-            field=models.CharField(max_length=30, null=True),
+            field=models.CharField(max_length=150, null=True),
         ),
         migrations.RunPython(fill_usernames, migrations.RunPython.noop),
         migrations.AlterField(
             model_name="user",
             name="username",
             field=models.CharField(
-                help_text=USERNAME_HELP,
-                max_length=30,
+                error_messages={"unique": "A user with that username already exists."},
+                help_text="Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.",
+                max_length=150,
                 unique=True,
-                validators=[
-                    django.core.validators.MinLengthValidator(3),
-                    django.core.validators.RegexValidator(
-                        USERNAME_REGEX, USERNAME_HELP, flags=re.RegexFlag["IGNORECASE"]
-                    ),
-                ],
+                validators=[django.contrib.auth.validators.UnicodeUsernameValidator()],
+                verbose_name="username",
             ),
         ),
         migrations.AddConstraint(
             model_name="user",
-            constraint=models.CheckConstraint(
-                condition=django.db.models.lookups.Exact(
-                    apps.common.db_functions.Hex("username"),
-                    apps.common.db_functions.Hex(
-                        django.db.models.functions.text.Lower("username")
-                    ),
-                ),
-                name="user_username_lowercase",
+            constraint=models.UniqueConstraint(
+                django.db.models.functions.text.Lower("username"),
+                name="user_username_unique_ci",
             ),
         ),
     ]

@@ -4,13 +4,10 @@ from typing import Any
 
 from django.contrib.auth.base_user import BaseUserManager
 
-from apps.users.constants.usernames import (
-    GENERATED_USERNAME_PREFIX,
-    USERNAME_MAX_LENGTH,
-    USERNAME_MIN_LENGTH,
-)
+from apps.users.constants.usernames import GENERATED_USERNAME_PREFIX
 
-_NOT_ALLOWED = re.compile(r"[^a-z0-9_.-]")
+# What Django's username validator allows, minus "@" (it would look like an email).
+_NOT_ALLOWED = re.compile(r"[^\w.+-]")
 
 
 class UserManager(BaseUserManager):
@@ -25,23 +22,17 @@ class UserManager(BaseUserManager):
         """
         return (email or "").strip().lower()
 
-    @classmethod
-    def normalize_username(cls, username: str | None) -> str:
-        """Usernames are stored trimmed and lowercase ("Anna" == "anna")."""
-        return (username or "").strip().lower()
-
     def generate_username(self, email: str) -> str:
         """A free username from the email's local part, for users who did not
-        choose one: "Anna.Schmidt+x@mail.de" -> "anna.schmidtx", then
-        "anna.schmidtx2", "anna.schmidtx3"... if taken."""
+        choose one: "anna@mail.de" -> "anna", then "anna2", "anna3"... if taken
+        (ignoring case, like the unique constraint)."""
         base = _NOT_ALLOWED.sub("", self.normalize_email(email).split("@")[0])
-        if not base[:1].isalpha():
-            base = GENERATED_USERNAME_PREFIX + base
-        base = base.ljust(USERNAME_MIN_LENGTH, "0")
+        base = base or GENERATED_USERNAME_PREFIX
+        max_length = self.model._meta.get_field("username").max_length
         for number in count(1):
             suffix = "" if number == 1 else str(number)
-            candidate = base[: USERNAME_MAX_LENGTH - len(suffix)] + suffix
-            if not self.filter(username=candidate).exists():
+            candidate = base[: max_length - len(suffix)] + suffix
+            if not self.filter(username__iexact=candidate).exists():
                 return candidate
         raise AssertionError("unreachable")
 
@@ -53,7 +44,7 @@ class UserManager(BaseUserManager):
         email = self.normalize_email(email)
         if not email:
             raise ValueError("Email is required")
-        username = self.normalize_username(extra_fields.pop("username", None))
+        username = (extra_fields.pop("username", None) or "").strip()
         user = self.model(
             email=email, username=username or self.generate_username(email), **extra_fields
         )

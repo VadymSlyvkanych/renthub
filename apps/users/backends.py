@@ -3,13 +3,13 @@ from typing import Any
 from django.contrib.auth.backends import ModelBackend
 from django.http import HttpRequest
 
+from apps.users.constants.usernames import EMAIL_MARK
 from apps.users.models import User
-
-EMAIL_MARK = "@"  # usernames can't contain it (USERNAME_REGEX)
 
 
 class EmailOrUsernameBackend(ModelBackend):
-    """Log in with the email or the username, both case-insensitive.
+    """Log in with the email or the username, both case-insensitive
+    (they are unique ignoring case).
 
     Used by authenticate() everywhere: the API login and the admin login form.
     Permissions come from ModelBackend unchanged.
@@ -25,10 +25,11 @@ class EmailOrUsernameBackend(ModelBackend):
         login = username if username is not None else kwargs.get(User.USERNAME_FIELD)
         if not login or password is None:
             return None
+        login = login.strip()
         if EMAIL_MARK in login:
             lookup = {"email": User.objects.normalize_email(login)}
         else:
-            lookup = {"username": User.objects.normalize_username(login)}
+            lookup = {"username__iexact": login}
         user = User.objects.filter(**lookup).first()
         if user is None:
             # Hash anyway: an unknown login takes as long as a wrong password,
