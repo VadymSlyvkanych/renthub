@@ -4,10 +4,18 @@ from apps.listings.controllers.listing_controllers import (
     ListingListCreateController,
     MyListingsController,
 )
+from apps.listings.controllers.photo_controllers import (
+    ListingPhotoDetailController,
+    ListingPhotoOrderController,
+    ListingPhotoUploadController,
+)
 
 __all__ = [
     "ListingAvailabilityController",
     "ListingDetailController",
     "ListingListCreateController",
+    "ListingPhotoDetailController",
+    "ListingPhotoOrderController",
+    "ListingPhotoUploadController",
     "MyListingsController",
 ]

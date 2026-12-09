@@ -1,7 +1,8 @@
 from django.contrib import admin
+from django.utils.html import format_html
 
 from apps.listings.constants.listing_constants import LOCKED_ADDRESS_FIELDS, LOCKED_LISTING_FIELDS
-from apps.listings.models import Address, Listing
+from apps.listings.models import Address, Listing, ListingPhoto
 from apps.listings.services import ListingService
 from apps.users.constants.roles import LESSOR_GROUP
 from apps.users.models import User
@@ -20,9 +21,26 @@ class AddressInline(admin.StackedInline):
         return super().get_readonly_fields(request, obj)
 
 
+class ListingPhotoInline(admin.TabularInline):
+    """Photos are uploaded only through the API (ListingPhotoService checks the
+    file and strips GPS metadata); here they can be seen and deleted."""
+
+    model = ListingPhoto
+    extra = 0
+    fields = ("preview", "position", "created_at")
+    readonly_fields = fields
+
+    def has_add_permission(self, request, obj=None) -> bool:
+        return False
+
+    @admin.display(description="Photo")
+    def preview(self, photo: ListingPhoto) -> str:
+        return format_html('<img src="{}" style="height:80px">', photo.image.url)
+
+
 @admin.register(Listing)
 class ListingAdmin(admin.ModelAdmin):
-    inlines = [AddressInline]
+    inlines = [AddressInline, ListingPhotoInline]
     list_display = (
         "id",
         "title",

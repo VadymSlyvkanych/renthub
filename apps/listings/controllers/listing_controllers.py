@@ -12,6 +12,7 @@ from apps.common.permissions import HasPermission, IsOwner
 from apps.listings.paginators import LISTING_PAGINATION_PARAMETERS, ListingPagination
 from apps.listings.serializers import (
     ListingAvailabilitySerializer,
+    ListingDetailSerializer,
     ListingFilterSerializer,
     ListingSerializer,
     ListingWriteSerializer,
@@ -56,13 +57,13 @@ class ListingListCreateController(APIView):
         tags=["listings"],
         summary="Create a listing (Lessor)",
         request=ListingWriteSerializer,
-        responses={201: ListingSerializer, **error_responses(400, 401, 403)},
+        responses={201: ListingDetailSerializer, **error_responses(400, 401, 403)},
     )
     def post(self, request: Request) -> Response:
         serializer = ListingWriteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         listing = ListingService().create(request.user, serializer.validated_data)
-        return Response(ListingSerializer(listing).data, status=status.HTTP_201_CREATED)
+        return Response(ListingDetailSerializer(listing).data, status=status.HTTP_201_CREATED)
 
 
 class ListingDetailController(APIView):
@@ -86,12 +87,12 @@ class ListingDetailController(APIView):
         tags=["listings"],
         operation_id="listings_detail",
         summary="Listing details (records a view)",
-        responses={200: ListingSerializer, **error_responses(404)},
+        responses={200: ListingDetailSerializer, **error_responses(404)},
         auth=[],
     )
     def get(self, request: Request, pk: int) -> Response:
         listing = ListingService().view(pk, request.user)
-        return Response(ListingSerializer(listing).data)
+        return Response(ListingDetailSerializer(listing).data)
 
     @extend_schema(
         tags=["listings"],
@@ -101,14 +102,14 @@ class ListingDetailController(APIView):
             "bookings or reviews (409 LISTING_FIELDS_LOCKED)."
         ),
         request=ListingWriteSerializer,
-        responses={200: ListingSerializer, **error_responses(400, 401, 403, 404, 409)},
+        responses={200: ListingDetailSerializer, **error_responses(400, 401, 403, 404, 409)},
     )
     def patch(self, request: Request, pk: int) -> Response:
         listing = self._get_listing(request, pk)
         serializer = ListingWriteSerializer(listing, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         listing = ListingService().update(listing, serializer.validated_data)
-        return Response(ListingSerializer(listing).data)
+        return Response(ListingDetailSerializer(listing).data)
 
     @extend_schema(
         tags=["listings"],
@@ -129,7 +130,7 @@ class ListingAvailabilityController(APIView):
         tags=["listings"],
         summary="Show or hide own listing",
         request=ListingAvailabilitySerializer,
-        responses={200: ListingSerializer, **error_responses(400, 401, 403, 404)},
+        responses={200: ListingDetailSerializer, **error_responses(400, 401, 403, 404)},
     )
     def patch(self, request: Request, pk: int) -> Response:
         service = ListingService()
@@ -138,7 +139,7 @@ class ListingAvailabilityController(APIView):
         serializer = ListingAvailabilitySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         listing = service.set_availability(listing, serializer.validated_data["is_active"])
-        return Response(ListingSerializer(listing).data)
+        return Response(ListingDetailSerializer(listing).data)
 
 
 class MyListingsController(APIView):

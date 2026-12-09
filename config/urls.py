@@ -1,3 +1,5 @@
+from django.conf import settings
+from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path, re_path
 from django.views.generic import RedirectView
@@ -16,6 +18,8 @@ urlpatterns = [
     path("app/", RedirectView.as_view(url="/", permanent=False)),  # old address, installed PWAs
     re_path(r"^app/(?P<path>.+)$", frontend),
 ]
+# Uploaded photos in development (static() adds nothing when DEBUG=False).
+urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
 
 # JSON instead of HTML for unknown /api/ URLs (active when DEBUG=False).
 handler404 = "apps.common.errors.views.not_found"

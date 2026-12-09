@@ -24,6 +24,7 @@ const STATUS_LABELS = {
 // Who canceled (Reservation.canceled_by).
 const CANCELED_BY_LABELS = { RENTER: "гостем", LESSOR: "арендодателем" };
 const CANCELLATION_DEADLINE_DAYS = 2;
+const MAX_PHOTOS = 10;
 const DEMO_PASSWORD = "Demo-Pass-2026";
 const DEMO_ACCOUNTS = [
   { email: "tom@demo.example.com", name: "Tom", hint: "арендатор: отзыв, отмена" },
@@ -56,6 +57,10 @@ const ERROR_MESSAGES = {
   STAY_NOT_FINISHED: "Отзыв можно оставить с дня выезда.",
   REVIEW_ALREADY_EXISTS: "Вы уже оставили отзыв об этой поездке.",
   LISTING_HAS_RESERVATIONS: "У объявления есть брони — его можно только скрыть.",
+  INVALID_PHOTO: "Файл не похож на фото: подходят JPEG, PNG и WebP.",
+  PHOTO_TOO_LARGE: "Фото слишком большое: не больше 5 МБ.",
+  TOO_MANY_PHOTOS: "У объявления может быть не больше 10 фото.",
+  PHOTO_NOT_FOUND: "Фото не найдено.",
   LISTING_FIELDS_LOCKED: "У объявления есть брони или отзывы: адрес, тип и комнаты менять нельзя.",
   LISTING_NOT_FOUND: "Объявление не найдено.",
   PERMISSION_DENIED: "Недостаточно прав.",
@@ -275,6 +280,9 @@ async function loadResults(reset) {
 function listingCard(listing) {
   return `
     <a class="card listing" href="#/listing/${listing.id}">
+      ${listing.cover_url
+        ? `<img class="listing__cover" src="${escapeHtml(listing.cover_url)}" alt="" loading="lazy">`
+        : `<div class="listing__cover listing__cover--empty">нет фото</div>`}
       <div class="listing__type">${PROPERTY_TYPES[listing.property_type] ?? listing.property_type}${listing.is_active ? "" : ' · <span class="badge badge--rejected">скрыто</span>'}</div>
       <h3>${escapeHtml(listing.title)}</h3>
       <p class="muted">${escapeHtml(listing.address.city)}${listing.address.district ? `, ${escapeHtml(listing.address.district)}` : ""} · ${escapeHtml(listing.address.federal_state_name)}</p>
@@ -306,6 +314,7 @@ async function listingScreen(id) {
     <a href="#/" class="back">← К поиску</a>
     <div class="layout layout--detail">
       <article class="card">
+        ${gallery(listing.photos)}
         <div class="listing__type">${PROPERTY_TYPES[listing.property_type]} · ${listing.rooms} комн.</div>
         <h1>${escapeHtml(listing.title)}</h1>
         <p class="muted">${escapeHtml(listing.address.street)}, ${escapeHtml(listing.address.postal_code)} ${escapeHtml(listing.address.city)} · ${escapeHtml(listing.address.federal_state_name)}</p>
@@ -325,6 +334,7 @@ async function listingScreen(id) {
     </div>`;
 
   loadReviews(listing.id);
+  bindGallery();
   if (canBook) bindBookingForm(listing);
   if (isOwner) bindOwnerPanel(listing);
 }
@@ -360,11 +370,41 @@ function bindBookingForm(listing) {
   });
 }
 
+function gallery(photos) {
+  if (!photos.length) return "";
+  const [first] = photos;
+  return `
+    <div class="gallery">
+      <img class="gallery__main" id="gallery-main" src="${escapeHtml(first.url)}" alt="">
+      ${photos.length > 1 ? `<div class="gallery__thumbs">${photos.map((photo, i) => `
+        <img src="${escapeHtml(photo.url)}" alt="" data-gallery="${escapeHtml(photo.url)}" class="${i === 0 ? "active" : ""}" loading="lazy">`).join("")}</div>` : ""}
+    </div>`;
+}
+
+function bindGallery() {
+  const main = document.getElementById("gallery-main");
+  document.querySelectorAll("[data-gallery]").forEach((thumb) => thumb.addEventListener("click", () => {
+    main.src = thumb.dataset.gallery;
+    document.querySelectorAll("[data-gallery]").forEach((t) => t.classList.toggle("active", t === thumb));
+  }));
+}
+
 function ownerPanel(listing) {
   return `
     <p>Это ваше объявление.</p>
     <p>Статус: ${listing.is_active ? "показывается в поиске" : '<span class="badge badge--rejected">скрыто</span>'}</p>
-    <button class="button button--ghost" data-action="toggle">${listing.is_active ? "Скрыть" : "Показать"}</button>`;
+    <button class="button button--ghost" data-action="toggle">${listing.is_active ? "Скрыть" : "Показать"}</button>
+    <h3>Фото (${listing.photos.length} из ${MAX_PHOTOS})</h3>
+    <div class="photo-admin">${listing.photos.map((photo, i) => `
+      <div class="photo-admin__item">
+        <img src="${escapeHtml(photo.url)}" alt="" loading="lazy">
+        ${i === 0 ? `<span class="badge">обложка</span>` : `<button class="button button--ghost" data-cover="${photo.id}" title="Сделать обложкой">★</button>`}
+        <button class="button button--danger" data-delete-photo="${photo.id}" title="Удалить">✕</button>
+      </div>`).join("")}</div>
+    ${listing.photos.length < MAX_PHOTOS ? `
+      <label class="button button--ghost upload">Добавить фото
+        <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden data-action="upload">
+      </label>` : ""}`;
 }
 
 function bindOwnerPanel(listing) {
@@ -374,6 +414,34 @@ function bindOwnerPanel(listing) {
       listingScreen(listing.id);
     }
   });
+  const input = document.querySelector("[data-action=upload]");
+  input?.addEventListener("change", async () => {
+    await uploadPhotos(listing.id, input.files);
+    listingScreen(listing.id);
+  });
+  document.querySelectorAll("[data-delete-photo]").forEach((del) => del.addEventListener("click", async () => {
+    if (!confirm("Удалить фото?")) return;
+    if (await act(del, () => api.deletePhoto(listing.id, Number(del.dataset.deletePhoto)), "Фото удалено")) listingScreen(listing.id);
+  }));
+  document.querySelectorAll("[data-cover]").forEach((star) => star.addEventListener("click", async () => {
+    const coverId = Number(star.dataset.cover);
+    const order = [coverId, ...listing.photos.map((p) => p.id).filter((id) => id !== coverId)];
+    if (await act(star, () => api.setPhotoOrder(listing.id, order), "Обложка изменена")) listingScreen(listing.id);
+  }));
+}
+
+// One request per file; a bad file doesn't stop the others.
+async function uploadPhotos(listingId, files) {
+  let uploaded = 0;
+  for (const file of files) {
+    try {
+      await api.uploadPhoto(listingId, file);
+      uploaded += 1;
+    } catch (error) {
+      toast(`${file.name}: ${errorText(error)}`, "error");
+    }
+  }
+  if (uploaded) toast(`Загружено фото: ${uploaded}`, "success");
 }
 
 async function loadReviews(listingId) {
@@ -601,6 +669,8 @@ function newListingScreen() {
         <label>Улица и дом <input name="street" required></label>
         <label>Индекс <input name="postal_code" required pattern="\\d{5}" title="5 цифр"></label>
       </div>
+      <label>Фото (JPEG, PNG или WebP, до 5 МБ, до ${MAX_PHOTOS} шт.)
+        <input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
       <button class="button" type="submit">Опубликовать</button>
     </form>`;
   const form = document.getElementById("listing-form");
@@ -615,7 +685,9 @@ function newListingScreen() {
         address: { federal_state: d.federal_state, city: d.city, district: d.district, street: d.street, postal_code: d.postal_code },
       });
     }, "Объявление опубликовано");
-    if (ok) window.location.hash = `#/listing/${created.id}`;
+    if (!ok) return;
+    await uploadPhotos(created.id, [...form.photos.files].slice(0, MAX_PHOTOS));
+    window.location.hash = `#/listing/${created.id}`;
   });
 }
 

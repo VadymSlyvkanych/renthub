@@ -4,6 +4,9 @@ from apps.listings.controllers import (
     ListingAvailabilityController,
     ListingDetailController,
     ListingListCreateController,
+    ListingPhotoDetailController,
+    ListingPhotoOrderController,
+    ListingPhotoUploadController,
     MyListingsController,
 )
 
@@ -17,5 +20,12 @@ urlpatterns: list[URLPattern | URLResolver] = [
         "<int:pk>/availability/",
         ListingAvailabilityController.as_view(),
         name="availability",
+    ),
+    path("<int:pk>/photos/", ListingPhotoUploadController.as_view(), name="photos"),
+    path("<int:pk>/photos/order/", ListingPhotoOrderController.as_view(), name="photo-order"),
+    path(
+        "<int:pk>/photos/<int:photo_id>/",
+        ListingPhotoDetailController.as_view(),
+        name="photo-detail",
     ),
 ]

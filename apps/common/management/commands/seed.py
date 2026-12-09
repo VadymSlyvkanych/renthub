@@ -15,7 +15,9 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.analytics.models import ListingView, SearchQuery
-from apps.listings.models import Address, Listing
+from apps.common.management.commands._demo_photos import demo_photos
+from apps.listings.models import Address, Listing, ListingPhoto
+from apps.listings.services import ListingPhotoService
 from apps.reservations.choices import ReservationStatus as S
 from apps.reservations.models import Reservation
 from apps.reservations.services import ReservationService
@@ -26,6 +28,9 @@ from apps.users.repositories import UserRepository
 
 DEMO_DOMAIN = "demo.example.com"
 DEMO_PASSWORD = "Demo-Pass-2026"
+# Drawn demo pictures: a few for the hand-made listings, a cover for the rest.
+SCENARIO_PHOTOS = 3
+GENERATED_PHOTOS = 1
 
 USERS = [
     # key, first name, last name, roles
@@ -289,6 +294,7 @@ class Command(BaseCommand):
         self._create_views(users, listings)
         self._create_searches(users)
         self._create_generated_catalog(users)
+        self._create_photos(listings)
         self._print_summary()
 
     # ---------- delete ----------
@@ -485,6 +491,17 @@ class Command(BaseCommand):
                 comment=rng.choice(REVIEW_TEXTS[rating]),
             )
 
+    @staticmethod
+    def _create_photos(scenario_listings: dict[str, Listing]) -> None:
+        """Through ListingPhotoService, like a real upload (checks, resize, storage)."""
+        service = ListingPhotoService()
+        scenario_ids = {listing.pk for listing in scenario_listings.values()}
+        demo_listings = Listing.objects.filter(owner__email__endswith=DEMO_DOMAIN).order_by("id")
+        for listing in demo_listings:
+            count = SCENARIO_PHOTOS if listing.pk in scenario_ids else GENERATED_PHOTOS
+            for upload in demo_photos(listing.title, listing.property_type, count):
+                service.add(listing, upload)
+
     def _print_summary(self) -> None:
         self.stdout.write(self.style.SUCCESS("Demo data created."))
         self.stdout.write(f"Password for all demo users: {DEMO_PASSWORD}")
@@ -497,8 +514,9 @@ class Command(BaseCommand):
             "reservations": Reservation.objects.filter(listing__in=listings).count(),
             "reviews": Review.objects.filter(listing__in=listings).count(),
             "views": ListingView.objects.filter(listing__in=listings).count(),
+            "photos": ListingPhoto.objects.filter(listing__in=listings).count(),
         }
         self.stdout.write(
             "{listings} listings ({active} active), {reservations} reservations, "
-            "{reviews} reviews, {views} views.".format(**counts)
+            "{reviews} reviews, {views} views, {photos} photos.".format(**counts)
         )

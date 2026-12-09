@@ -39,9 +39,11 @@ class ListingService:
         """All listings of the owner, including hidden ones."""
         return self.repository.by_owner(owner)
 
-    def get_visible(self, pk: int, user: User | AnonymousUser) -> Listing:
+    def get_visible(
+        self, pk: int, user: User | AnonymousUser, with_photos: bool = False
+    ) -> Listing:
         """Active listings are visible to everyone, inactive ones only to the owner."""
-        listing = self.repository.get_by_id(pk)
+        listing = self.repository.get_by_id(pk, with_photos=with_photos)
         if listing is None:
             raise ListingNotFoundError()
         if not listing.is_active and listing.owner_id != user.pk:
@@ -50,7 +52,7 @@ class ListingService:
 
     def view(self, pk: int, user: User | AnonymousUser) -> Listing:
         """Open a listing's detail page: visibility check + view recorded."""
-        listing = self.get_visible(pk, user)
+        listing = self.get_visible(pk, user, with_photos=True)
         ViewTrackingService().record_view(listing, user)
         return listing
 

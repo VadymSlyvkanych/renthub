@@ -22,6 +22,7 @@ services:
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data  # certificates survive restarts
+      - media_data:/srv/media:ro  # Caddy serves uploaded photos itself
     depends_on:
       - web
 

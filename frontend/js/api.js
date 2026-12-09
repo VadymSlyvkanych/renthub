@@ -78,7 +78,9 @@ function refreshTokens() {
 
 async function request(method, path, { body, query, auth = true, retry = true } = {}) {
   const headers = { Accept: "application/json" };
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  // FormData (file upload): the browser sets the multipart Content-Type with its boundary.
+  const isForm = body instanceof FormData;
+  if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
   const current = session.get();
   if (auth && current?.access) headers.Authorization = `Bearer ${current.access}`;
 
@@ -87,7 +89,7 @@ async function request(method, path, { body, query, auth = true, retry = true } 
     response = await fetch(buildUrl(path, query), {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined || isForm ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(0, "NETWORK_ERROR", "Нет соединения с сервером");
@@ -131,6 +133,14 @@ export const api = {
   createListing: (payload) => request("POST", "/listings/", { body: payload }),
   setAvailability: (id, isActive) =>
     request("PATCH", `/listings/${id}/availability/`, { body: { is_active: isActive } }),
+  uploadPhoto(listingId, file) {
+    const form = new FormData();
+    form.append("image", file);
+    return request("POST", `/listings/${listingId}/photos/`, { body: form });
+  },
+  deletePhoto: (listingId, photoId) => request("DELETE", `/listings/${listingId}/photos/${photoId}/`),
+  setPhotoOrder: (listingId, photoIds) =>
+    request("PUT", `/listings/${listingId}/photos/order/`, { body: { photo_ids: photoIds } }),
 
   // reservations
   book: (payload) => request("POST", "/reservations/", { body: payload }),

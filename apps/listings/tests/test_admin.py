@@ -34,6 +34,11 @@ def _form_data(owner_id, **overrides):
         "address-0-district": "Kreuzberg",
         "address-0-street": "Oranienstraße 5",
         "address-0-postal_code": "10999",
+        # photos inline (read-only, uploads only via the API): just its management form
+        "photos-TOTAL_FORMS": "0",
+        "photos-INITIAL_FORMS": "0",
+        "photos-MIN_NUM_FORMS": "0",
+        "photos-MAX_NUM_FORMS": "1000",
     }
     data.update(overrides)
     return data

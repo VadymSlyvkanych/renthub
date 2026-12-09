@@ -1,7 +1,9 @@
+from django.core.files.storage import default_storage
 from rest_framework import serializers
 
 from apps.listings.models import Listing
 from apps.listings.serializers.address_serializer import AddressSerializer
+from apps.listings.serializers.photo_serializers import ListingPhotoSerializer
 from apps.reviews.constants.review_constants import AVG_RATING_DECIMALS
 
 
@@ -45,6 +47,7 @@ class ListingSerializer(serializers.ModelSerializer):
     avg_rating = serializers.SerializerMethodField()
     reviews_count = serializers.SerializerMethodField()
     views_count = serializers.SerializerMethodField()
+    cover_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Listing
@@ -60,6 +63,7 @@ class ListingSerializer(serializers.ModelSerializer):
             "avg_rating",
             "reviews_count",
             "views_count",
+            "cover_url",
             "owner",
             "address",
             "created_at",
@@ -77,3 +81,17 @@ class ListingSerializer(serializers.ModelSerializer):
 
     def get_views_count(self, obj: Listing) -> int:
         return getattr(obj, "views_count", 0)
+
+    def get_cover_url(self, obj: Listing) -> str | None:
+        name = getattr(obj, "cover_image", None)
+        return default_storage.url(name) if name else None
+
+
+class ListingDetailSerializer(ListingSerializer):
+    """Output DTO of one listing: all photos in display order."""
+
+    photos = ListingPhotoSerializer(many=True, read_only=True)
+
+    class Meta(ListingSerializer.Meta):
+        fields = [*ListingSerializer.Meta.fields, "photos"]
+        read_only_fields = fields

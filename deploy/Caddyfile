@@ -2,5 +2,22 @@
 # Caddy gets a Let's Encrypt certificate for it automatically.
 {$SITE_ADDRESS} {
 	encode zstd gzip
-	reverse_proxy web:8000
+
+	# Largest request: a 5 MB photo plus multipart overhead, with a margin.
+	request_body {
+		max_size 12MB
+	}
+
+	# Uploaded photos straight from the shared volume (Django does not serve
+	# media with DEBUG=False). File names are random and never reused.
+	handle_path /media/* {
+		root * /srv/media
+		header Cache-Control "public, max-age=31536000, immutable"
+		header X-Content-Type-Options nosniff
+		file_server
+	}
+
+	handle {
+		reverse_proxy web:8000
+	}
 }

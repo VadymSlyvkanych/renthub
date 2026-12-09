@@ -4,7 +4,7 @@ from django.db.models import Avg, Count, IntegerField, OuterRef, QuerySet, Subqu
 from django.db.models.functions import Coalesce
 
 from apps.analytics.models import ListingView
-from apps.listings.models import Address, Listing
+from apps.listings.models import Address, Listing, ListingPhoto
 from apps.reservations.choices import ReservationStatus
 from apps.reviews.models import Review
 from apps.users.models import User
@@ -21,6 +21,12 @@ class ListingRepository:
             avg_rating=self._stat(Review, Avg("rating")),
             reviews_count=self._count(Review),
             views_count=self._count(ListingView),
+            # First photo for list cards: one subquery, no extra query per listing.
+            cover_image=Subquery(
+                ListingPhoto.objects.filter(listing=OuterRef("pk"))
+                .order_by("position", "id")
+                .values("image")[:1]
+            ),
         )
 
     @staticmethod
@@ -49,8 +55,11 @@ class ListingRepository:
     def by_owner(self, owner: User) -> QuerySet[Listing]:
         return self._base_queryset().filter(owner=owner)
 
-    def get_by_id(self, pk: int) -> Listing | None:
-        return self._base_queryset().filter(pk=pk).first()
+    def get_by_id(self, pk: int, with_photos: bool = False) -> Listing | None:
+        queryset = self._base_queryset()
+        if with_photos:  # the detail page: one extra query for all photos
+            queryset = queryset.prefetch_related("photos")
+        return queryset.filter(pk=pk).first()
 
     def create(
         self, owner: User, listing_fields: dict[str, Any], address_fields: dict[str, Any]

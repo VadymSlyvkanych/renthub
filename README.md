@@ -6,7 +6,8 @@ REST API for a housing rental platform in Germany (Django + DRF + MySQL).
 development), Docker Compose, Caddy (HTTPS), AWS EC2, uv, pytest, ruff.
 
 **Features**
-- Listings: create, edit, delete, hide/show; address in Germany (city, district, federal state).
+- Listings: create, edit, delete, hide/show; address in Germany (city, district, federal state);
+  up to 10 photos (checked, resized, metadata removed).
 - Search and filters: keywords in title/description, price and rooms ranges, location, property
   type; ordering by price, date, views or reviews; pagination.
 - Users: registration, JWT login/logout, roles Renter and Lessor (Django groups and permissions).
@@ -14,7 +15,7 @@ development), Docker Compose, Caddy (HTTPS), AWS EC2, uv, pytest, ruff.
   renter cancels, lessor confirms/rejects/checks in.
 - Reviews and ratings: only guests who actually stayed, once per booking.
 - Analytics: listing views, search history, popular listings and searches.
-- Swagger docs, unified JSON errors, login rate limiting, 465 tests (run on SQLite and MySQL),
+- Swagger docs, unified JSON errors, login rate limiting, 603 tests (run on SQLite and MySQL),
   demo data command and an installable web client (PWA).
 
 ## Project layout
@@ -40,7 +41,8 @@ paginators/`) are added only to apps that need them.
 
 A small installable web app that uses the API, at the site root: **http://localhost:8000/** (the old `/app/` redirects there).
 Search with filters, listing page with reviews and booking, my bookings (cancel, review),
-incoming bookings for lessors (confirm, reject, check in), my listings (create, hide/show).
+incoming bookings for lessors (confirm, reject, check in, cancel), my listings (create with
+photos, hide/show, add/delete photos, choose the cover).
 The login page has one-click buttons for the demo accounts (run `seed` first).
 
 - Plain HTML/CSS/JavaScript in `frontend/` — no build step, no Node.js.
@@ -52,6 +54,7 @@ The login page has one-click buttons for the demo accounts (run `seed` first).
 - Interactive docs: **Swagger UI at `/api/docs/`** (click *Authorize* and paste an access token).
 - Base URL: `/api/v1/`. Auth: `Authorization: Bearer <access_token>`.
 - Errors: `{"error": "<CODE>", "detail": ...}` with a matching HTTP status.
+- Request bodies are JSON only; the one exception is the photo upload (`multipart/form-data`).
 - Lists are paginated: `?page=<n>&page_size=<n>` →
   `{"count", "next", "previous", "results"}`. Listings: 12 per page, max 48
   (`ListingPagination`); other lists: 10 per page, max 50.
@@ -82,6 +85,18 @@ default `RENTER`); a user can hold both, the second one is added in the admin.
 | PATCH | `{id}/` | owner | Partial update (including `address`) |
 | DELETE | `{id}/` | owner | Delete listing and its address |
 | PATCH | `{id}/availability/` | owner | `{"is_active": true\|false}` — show/hide |
+| POST | `{id}/photos/` | owner | Upload a photo: `multipart/form-data`, file in `image` |
+| PUT | `{id}/photos/order/` | owner | `{"photo_ids": [...]}` — new order, the first is the cover |
+| DELETE | `{id}/photos/{photo_id}/` | owner | Delete a photo and its file |
+
+**Photos.** JPEG, PNG or WebP, at most 5 MB (`PHOTO_TOO_LARGE`), at most 10 per listing
+(409 `TOO_MANY_PHOTOS`). The content is checked with Pillow, not the file name
+(`INVALID_PHOTO`). Every photo is stored as JPEG: turned upright, the longer side reduced to
+1600 px, all metadata removed (phone photos carry the GPS position in EXIF), random file name.
+The listing detail has `photos` (`id`, `url`, `position`); lists have `cover_url` (first photo,
+taken in the same query). Files live in `MEDIA_ROOT` (`media/`, in Docker the `media_data`
+volume) and are deleted together with the photo or the listing. In production Caddy serves
+`/media/` itself; with `DEBUG=True` Django does.
 
 Query parameters of `GET /listings/` (all optional, combinable):
 
@@ -183,7 +198,8 @@ uv run python manage.py runserver
 ## Demo data
 
 `uv run python manage.py seed` creates demo users, 42 listings (41 active) in 14 German cities,
-bookings in every status, reviews, views and searches — enough for several pages of results
+bookings in every status, reviews, views, searches and drawn demo photos (3 for each hand-made
+listing, a cover for the rest, uploaded through the same service as real ones) — enough for several pages of results
 (12 listings per page). The data is deterministic: every run creates the same set.
 `--reset` recreates it. Dates are relative to the day of seeding, and pending requests expire
 48 hours later: run `seed --reset` before a demo.
@@ -212,6 +228,7 @@ uv run ruff format .          # format
 ```bash
 cp .env.example .env          # set a real SECRET_KEY
 docker compose up --build -d  # MySQL 8.4 + gunicorn (3 workers), migrations run on start
+                              # photos are kept in the media_data volume
 docker compose exec web python manage.py seed            # demo data (optional)
 docker compose exec web python manage.py createsuperuser
 ```
