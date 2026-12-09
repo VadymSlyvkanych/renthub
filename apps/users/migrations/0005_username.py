@@ -59,7 +59,9 @@ class Migration(migrations.Migration):
                 unique=True,
                 validators=[
                     django.core.validators.MinLengthValidator(3),
-                    django.core.validators.RegexValidator(USERNAME_REGEX),
+                    django.core.validators.RegexValidator(
+                        USERNAME_REGEX, USERNAME_HELP, flags=re.RegexFlag["IGNORECASE"]
+                    ),
                 ],
             ),
         ),

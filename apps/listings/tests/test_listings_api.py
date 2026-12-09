@@ -66,7 +66,11 @@ def test_lessor_creates_listing(lessor_client, lessor):
     assert data["title"] == "Loft in Kreuzberg"
     assert data["price"] == "120.00"
     assert data["is_active"] is True
-    assert data["owner"] == {"id": lessor.id, "first_name": lessor.first_name}
+    assert data["owner"] == {
+        "id": lessor.id,
+        "username": lessor.username,
+        "first_name": lessor.first_name,
+    }
     assert data["address"]["city"] == "Berlin"
     assert data["address"]["federal_state_name"] == "Berlin"
     assert data["property_type_name"] == "Apartment"

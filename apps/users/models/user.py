@@ -1,3 +1,5 @@
+import re
+
 from django.contrib.auth.models import AbstractUser
 from django.core.validators import MinLengthValidator, RegexValidator
 from django.db import models
@@ -27,7 +29,11 @@ class User(AbstractUser):
     username = models.CharField(
         max_length=USERNAME_MAX_LENGTH,
         unique=True,
-        validators=[MinLengthValidator(USERNAME_MIN_LENGTH), RegexValidator(USERNAME_REGEX)],
+        validators=[
+            MinLengthValidator(USERNAME_MIN_LENGTH),
+            # Any case here ("Boss" in createsuperuser); stored lowercase (save()).
+            RegexValidator(USERNAME_REGEX, USERNAME_HELP, flags=re.IGNORECASE),
+        ],
         help_text=USERNAME_HELP,
     )
     email = models.EmailField(unique=True)
@@ -35,7 +41,9 @@ class User(AbstractUser):
     # The main identifier (createsuperuser, admin login label); a username
     # works for logging in too.
     USERNAME_FIELD = "email"
-    REQUIRED_FIELDS = ["first_name"]
+    # createsuperuser asks for these besides the email; the username is the
+    # name shown to other users (first_name is optional).
+    REQUIRED_FIELDS = ["username"]
 
     objects = UserManager()
 

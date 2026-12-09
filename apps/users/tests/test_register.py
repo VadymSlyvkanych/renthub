@@ -127,7 +127,6 @@ def test_weak_password_is_rejected(client, password):
     ("overrides", "field"),
     [
         ({"email": "not-an-email"}, "email"),
-        ({"first_name": "   "}, "first_name"),
     ],
 )
 def test_invalid_fields_are_rejected(client, overrides, field):
@@ -141,7 +140,22 @@ def test_missing_required_fields(client):
     response = client.post(URL, {}, format="json")
 
     assert response.status_code == status.HTTP_400_BAD_REQUEST
-    assert {"first_name", "email", "password"} <= set(response.data["detail"])
+    assert set(response.data["detail"]) == {"email", "password"}
+
+
+@pytest.mark.parametrize("first_name", [None, "", "   "])
+def test_name_is_optional(client, first_name):
+    payload = _payload()
+    if first_name is None:
+        del payload["first_name"]
+    else:
+        payload["first_name"] = first_name
+
+    response = client.post(URL, payload, format="json")
+
+    assert response.status_code == status.HTTP_201_CREATED, response.data
+    assert response.data["first_name"] == ""
+    assert response.data["username"] == "anna"  # the public name
 
 
 def test_privileged_fields_are_ignored(client):

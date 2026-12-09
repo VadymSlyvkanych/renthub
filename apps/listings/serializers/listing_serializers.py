@@ -35,7 +35,8 @@ class ListingAvailabilitySerializer(serializers.Serializer):
 
 class ListingOwnerSerializer(serializers.Serializer):
     id = serializers.IntegerField()
-    first_name = serializers.CharField()
+    username = serializers.CharField()
+    first_name = serializers.CharField()  # may be empty: show username then
 
 
 class ListingSerializer(serializers.ModelSerializer):

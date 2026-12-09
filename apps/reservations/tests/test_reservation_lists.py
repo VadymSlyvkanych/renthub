@@ -150,7 +150,12 @@ def test_incoming_shows_guest(lessor, auth_client_factory, listing_factory, rese
 
     item = auth_client_factory(lessor).get(INCOMING_URL).data["results"][0]
 
-    assert item["guest"] == {"id": reservation.user.id, "first_name": reservation.user.first_name}
+    guest = reservation.user
+    assert item["guest"] == {
+        "id": guest.id,
+        "username": guest.username,
+        "first_name": guest.first_name,
+    }
 
 
 def test_incoming_is_for_lessors_only(renter, auth_client_factory):

@@ -18,7 +18,8 @@ class ReviewListQuerySerializer(serializers.Serializer):
 
 class ReviewAuthorSerializer(serializers.Serializer):
     id = serializers.IntegerField()
-    first_name = serializers.CharField()
+    username = serializers.CharField()
+    first_name = serializers.CharField()  # may be empty: show username then
 
 
 class ReviewSerializer(serializers.ModelSerializer):

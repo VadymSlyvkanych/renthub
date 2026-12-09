@@ -16,7 +16,8 @@ from apps.users.models import User
 class RegisterSerializer(serializers.Serializer):
     """Input DTO for registration. Only these fields can be set by the client."""
 
-    first_name = serializers.CharField(max_length=150)
+    # Optional: the username is the public name; a real name may be added.
+    first_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
     last_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
     email = serializers.EmailField(max_length=254)
     # Optional: generated from the email if not given.
@@ -32,10 +33,7 @@ class RegisterSerializer(serializers.Serializer):
     # No role here: every new user gets both roles (UserService.register).
 
     def validate_first_name(self, value: str) -> str:
-        value = value.strip()
-        if not value:
-            raise serializers.ValidationError("This field may not be blank.")
-        return value
+        return value.strip()
 
     def to_internal_value(self, data):
         # Normalize before the format check: "AnnaS" is accepted as "annas";
@@ -56,7 +54,7 @@ class RegisterSerializer(serializers.Serializer):
         # "password too similar to email/name" is also checked.
         candidate = User(
             email=attrs["email"],
-            first_name=attrs["first_name"],
+            first_name=attrs.get("first_name", ""),
             last_name=attrs.get("last_name", ""),
         )
         try:
