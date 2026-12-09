@@ -170,3 +170,14 @@ legend { font-size: 0.9rem; color: var(--muted); margin-bottom: 0.3rem; }
 .photo-admin__item [data-cover] { left: 4px; }
 .photo-admin__item [data-delete-photo] { right: 4px; }
 .upload { cursor: pointer; text-align: center; }
+
+/* ---------- password field with show/hide button ---------- */
+.password { position: relative; display: block; }
+.password input { padding-right: 2.6rem; }
+.password__toggle {
+  position: absolute; right: 0.35rem; top: 50%; transform: translateY(-50%);
+  background: none; border: 0; padding: 0.25rem 0.35rem; border-radius: 6px;
+  cursor: pointer; font-size: 1.05rem; line-height: 1; color: var(--muted);
+}
+.password__toggle:hover { background: var(--border); }
+.password__toggle:focus-visible { outline: 2px solid #bfdbfe; }

@@ -464,6 +464,30 @@ async function loadReviews(listingId) {
 
 // ---------- screen: login / register ----------
 
+// Password field with a button that shows / hides what was typed.
+function passwordInput(autocomplete, required = false) {
+  return `
+    <span class="password">
+      <input name="password" type="password" autocomplete="${autocomplete}" ${required ? "required" : ""}>
+      <button type="button" class="password__toggle" data-toggle-password
+        aria-label="Показать пароль" title="Показать пароль" aria-pressed="false">👁</button>
+    </span>`;
+}
+
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-toggle-password]");
+  if (!button) return;
+  const input = button.parentElement.querySelector("input");
+  const show = input.type === "password";
+  input.type = show ? "text" : "password";
+  const label = show ? "Скрыть пароль" : "Показать пароль";
+  button.setAttribute("aria-label", label);
+  button.title = label;
+  button.setAttribute("aria-pressed", String(show));
+  button.textContent = show ? "🙈" : "👁";
+  input.focus();
+});
+
 function loginScreen() {
   app.innerHTML = `
     <div class="auth">
@@ -471,7 +495,7 @@ function loginScreen() {
         <h2>Вход</h2>
         <form id="login-form" class="stack">
           <label>Email или имя пользователя <input name="login" required autocomplete="username"></label>
-          <label>Пароль <input name="password" type="password" required autocomplete="current-password"></label>
+          <label>Пароль ${passwordInput("current-password", true)}</label>
           <button class="button" type="submit">Войти</button>
         </form>
         <h3>Демо-аккаунты</h3>
@@ -489,7 +513,7 @@ function loginScreen() {
           <label>Email <input name="email" type="email" required autocomplete="email"></label>
           <label>Имя пользователя <small class="muted">(подставится из email, можно изменить)</small>
             <input name="username" autocomplete="username"></label>
-          <label>Пароль <input name="password" type="password" autocomplete="new-password"></label>
+          <label>Пароль ${passwordInput("new-password")}</label>
           <p class="muted">Аккаунт сразу может и снимать, и сдавать жильё.</p>
           <button class="button" type="submit">Создать аккаунт</button>
         </form>
@@ -506,7 +530,7 @@ function loginScreen() {
   const loginForm = document.getElementById("login-form");
   loginForm.addEventListener("submit", (event) => {
     event.preventDefault();
-    login(loginForm.querySelector("button"), loginForm.login.value, loginForm.password.value);
+    login(loginForm.querySelector("button[type=submit]"), loginForm.login.value, loginForm.password.value);
   });
   document.querySelector(".demo").addEventListener("click", (event) => {
     const account = event.target.closest("[data-email]");
@@ -531,7 +555,7 @@ function loginScreen() {
     event.preventDefault();
     const payload = Object.fromEntries(new FormData(registerForm));
     if (!payload.username) delete payload.username;  // the server generates one
-    const button = registerForm.querySelector("button");
+    const button = registerForm.querySelector("button[type=submit]");
     if (await act(button, () => api.register(payload), "Аккаунт создан")) {
       await login(button, payload.email, payload.password);
     } else if (usernameInput.value === suggested) {
