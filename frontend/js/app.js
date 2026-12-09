@@ -129,8 +129,6 @@ async function act(button, action, successMessage) {
 
 const loading = () => `<div class="loading" aria-busy="true">Загрузка…</div>`;
 const empty = (text) => `<p class="empty">${escapeHtml(text)}</p>`;
-// The public name: the real name if given, otherwise the username.
-const displayName = (person) => person.first_name || person.username || "";
 const statusBadge = (status) => `<span class="badge badge--${status.toLowerCase()}">${STATUS_LABELS[status] ?? status}</span>`;
 
 // ---------- navigation ----------
@@ -144,7 +142,7 @@ function renderNav() {
   }
   document.getElementById("nav").innerHTML = links.join("");
   document.getElementById("account").innerHTML = user
-    ? `<span class="account__name" title="${escapeHtml(user.email)} · @${escapeHtml(user.username ?? "")}">${escapeHtml(displayName(user))}
+    ? `<span class="account__name" title="${escapeHtml(user.email)}">${escapeHtml(user.username)}
          <small>${user.roles.map((r) => (r === "LESSOR" ? "арендодатель" : "арендатор")).join(" · ")}</small></span>
        <button class="button button--ghost" data-action="logout">Выйти</button>`
     : `<a class="button" href="#/login">Войти</a>`;
@@ -325,7 +323,7 @@ async function listingScreen(id) {
         <div class="listing__meta">
           <span>${stars(listing.avg_rating)} · отзывов: ${listing.reviews_count}</span>
           <span>👁 просмотров: ${listing.views_count}</span>
-          <span>Хозяин: ${escapeHtml(displayName(listing.owner))}</span>
+          <span>Хозяин: ${escapeHtml(listing.owner.username)}</span>
         </div>
         <h2>Отзывы</h2>
         <div id="reviews">${loading()}</div>
@@ -454,7 +452,7 @@ async function loadReviews(listingId) {
     box.innerHTML = data.results.length
       ? data.results.map((review) => `
           <div class="review">
-            <div><strong>${escapeHtml(displayName(review.author))}</strong> <span class="stars">${"★".repeat(review.rating)}${"☆".repeat(5 - review.rating)}</span>
+            <div><strong>${escapeHtml(review.author.username)}</strong> <span class="stars">${"★".repeat(review.rating)}${"☆".repeat(5 - review.rating)}</span>
               <small class="muted">${new Date(review.created_at).toLocaleDateString("ru-RU")}</small></div>
             <p>${escapeHtml(review.comment)}</p>
           </div>`).join("")
@@ -487,7 +485,6 @@ function loginScreen() {
       <section class="card">
         <h2>Регистрация</h2>
         <form id="register-form" class="stack">
-          <label>Имя <small class="muted">(необязательно)</small> <input name="first_name" autocomplete="given-name"></label>
           <label>Email <input name="email" type="email" required autocomplete="email"></label>
           <label>Имя пользователя <small class="muted">(необязательно, иначе из email)</small>
             <input name="username" minlength="3" maxlength="30" pattern="[A-Za-z][A-Za-z0-9_.\-]{2,29}"
@@ -502,7 +499,7 @@ function loginScreen() {
   const login = async (button, loginValue, password) => {
     if (await act(button, () => api.login(loginValue, password))) {
       renderNav();
-      toast(`Добро пожаловать, ${displayName(session.user)}!`, "success");
+      toast(`Добро пожаловать, ${session.user.username}!`, "success");
       window.location.hash = session.hasRole("LESSOR") && !session.hasRole("RENTER") ? "#/incoming" : "#/";
     }
   };
@@ -591,7 +588,7 @@ function bookingSummary(booking, { showGuest = false } = {}) {
     </div>
     ${booking.canceled_by ? `<p class="muted">Отменена ${CANCELED_BY_LABELS[booking.canceled_by] ?? ""}</p>` : ""}
     <p class="muted">${formatDate(booking.start_date)} → ${formatDate(booking.end_date)} · ${booking.nights} ноч. × ${money(booking.price_per_night)} = ${money(booking.total_price)}
-      ${showGuest ? ` · гость: <strong>${escapeHtml(displayName(booking.guest))}</strong>` : ""}</p>`;
+      ${showGuest ? ` · гость: <strong>${escapeHtml(booking.guest.username)}</strong>` : ""}</p>`;
 }
 
 // ---------- screen: incoming bookings (lessor) ----------
