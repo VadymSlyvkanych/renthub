@@ -487,8 +487,7 @@ function loginScreen() {
           <label>Имя <input name="first_name" required></label>
           <label>Email <input name="email" type="email" required autocomplete="email"></label>
           <label>Пароль <input name="password" type="password" required minlength="8" autocomplete="new-password"></label>
-          <label>Роль
-            <select name="role"><option value="RENTER">Арендатор — снимаю жильё</option><option value="LESSOR">Арендодатель — сдаю жильё</option></select></label>
+          <p class="muted">Аккаунт сразу может и снимать, и сдавать жильё.</p>
           <button class="button" type="submit">Создать аккаунт</button>
         </form>
       </section>

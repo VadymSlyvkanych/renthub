@@ -29,23 +29,37 @@ def _payload(**overrides):
     return data
 
 
-def test_register_creates_renter_by_default(client):
+def test_new_user_gets_both_roles(client):
     response = client.post(URL, _payload(), format="json")
 
     assert response.status_code == status.HTTP_201_CREATED
     assert response.data["email"] == "anna@example.com"
-    assert response.data["roles"] == [RoleChoices.RENTER]
+    assert response.data["roles"] == [RoleChoices.LESSOR, RoleChoices.RENTER]
     assert "password" not in response.data
     assert set(response.data) == {"id", "email", "first_name", "last_name", "roles", "date_joined"}
 
 
-def test_register_lessor(client):
-    response = client.post(URL, _payload(role=RoleChoices.LESSOR), format="json")
+def test_new_user_is_in_both_groups(client):
+    client.post(URL, _payload(), format="json")
+
+    user = User.objects.get(email="anna@example.com")
+    assert sorted(user.groups.values_list("name", flat=True)) == ["Lessor", "Renter"]
+
+
+def test_role_in_request_is_ignored(client):
+    """The client can't choose or limit roles: that is the administrator's job."""
+    response = client.post(URL, _payload(role="ADMIN"), format="json")
 
     assert response.status_code == status.HTTP_201_CREATED
-    assert response.data["roles"] == [RoleChoices.LESSOR]
+    assert response.data["roles"] == [RoleChoices.LESSOR, RoleChoices.RENTER]
+
+
+def test_new_user_can_both_book_and_create_listings(client, auth_client_factory):
+    client.post(URL, _payload(), format="json")
     user = User.objects.get(email="anna@example.com")
-    assert list(user.groups.values_list("name", flat=True)) == ["Lessor"]
+
+    assert user.has_perm("listings.add_listing")
+    assert user.has_perm("reservations.add_reservation")
 
 
 def test_password_is_stored_hashed(client):
@@ -106,7 +120,6 @@ def test_weak_password_is_rejected(client, password):
     [
         ({"email": "not-an-email"}, "email"),
         ({"first_name": "   "}, "first_name"),
-        ({"role": "ADMIN"}, "role"),
     ],
 )
 def test_invalid_fields_are_rejected(client, overrides, field):

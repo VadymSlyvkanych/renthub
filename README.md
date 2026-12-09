@@ -65,14 +65,15 @@ The login page has one-click buttons for the demo accounts (run `seed` first).
 
 | Method | Path | Access | Description |
 |---|---|---|---|
-| POST | `register/` | public | Create account: `first_name`, `last_name`, `email`, `password`, `role` |
+| POST | `register/` | public | Create account: `first_name`, `last_name`, `email`, `password` |
 | POST | `login/` | public | `email` + `password` → `access`, `refresh`, `user` |
 | POST | `refresh/` | public | `refresh` → new `access` + rotated `refresh` |
 | POST | `logout/` | authenticated | Revoke the given `refresh` token |
 | GET | `me/` | authenticated | Current user (with `roles` list) |
 
-Roles are Django auth groups (`Renter`, `Lessor`). Registration assigns one role (`role`,
-default `RENTER`); a user can hold both, the second one is added in the admin.
+Roles are Django auth groups (`Renter`, `Lessor`). Every new user gets both (`DEFAULT_ROLES`):
+anyone can rent and let out. An administrator can take a role away in the admin (Users → Groups);
+rights then follow the groups (e.g. without `Lessor` no new listings).
 
 ### Listings (`/api/v1/listings/`)
 

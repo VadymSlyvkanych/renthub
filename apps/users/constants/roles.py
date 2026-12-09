@@ -11,3 +11,7 @@ ROLE_TO_GROUP: dict[str, str] = {
     RoleChoices.LESSOR: LESSOR_GROUP,
 }
 GROUP_TO_ROLE: dict[str, str] = {group: role for role, group in ROLE_TO_GROUP.items()}
+
+# Roles every new user gets at registration: anyone can both rent and let out.
+# An administrator removes a role in the admin (Users -> Groups) if needed.
+DEFAULT_ROLES: tuple[str, ...] = (RoleChoices.RENTER, RoleChoices.LESSOR)

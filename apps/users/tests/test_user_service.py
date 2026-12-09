@@ -12,7 +12,6 @@ DATA = {
     "email": "anna@example.com",
     "password": "Sup3r-Secret-Pass",
     "first_name": "Anna",
-    "role": "LESSOR",
 }
 
 
@@ -32,7 +31,7 @@ def test_register_returns_saved_user():
     assert user.pk is not None
     assert user.email == DATA["email"]
     assert user.check_password(DATA["password"])
-    assert user.roles == ["LESSOR"]
+    assert user.roles == ["LESSOR", "RENTER"]
 
 
 def test_register_does_not_mutate_input():

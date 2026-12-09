@@ -23,7 +23,7 @@ class RegisterController(APIView):
 
     @extend_schema(
         tags=["auth"],
-        summary="Register (role RENTER by default, or LESSOR)",
+        summary="Register (gets both roles: RENTER and LESSOR)",
         request=RegisterSerializer,
         responses={201: UserSerializer, **error_responses(400, 429)},
         auth=[],

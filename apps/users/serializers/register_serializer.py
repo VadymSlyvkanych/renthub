@@ -4,7 +4,6 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
-from apps.users.choices import RoleChoices
 from apps.users.models import User
 
 
@@ -15,8 +14,7 @@ class RegisterSerializer(serializers.Serializer):
     last_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
     email = serializers.EmailField(max_length=254)
     password = serializers.CharField(write_only=True, trim_whitespace=False)
-    # One role at registration; a second one can be added in the admin.
-    role = serializers.ChoiceField(choices=RoleChoices.choices, default=RoleChoices.RENTER)
+    # No role here: every new user gets both roles (UserService.register).
 
     def validate_first_name(self, value: str) -> str:
         value = value.strip()
