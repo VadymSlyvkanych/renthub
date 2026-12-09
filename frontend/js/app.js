@@ -484,12 +484,12 @@ function loginScreen() {
       </section>
       <section class="card">
         <h2>Регистрация</h2>
-        <form id="register-form" class="stack">
+        <!-- novalidate: all checks are done by the server, errors look the same -->
+        <form id="register-form" class="stack" novalidate>
           <label>Email <input name="email" type="email" required autocomplete="email"></label>
           <label>Имя пользователя <small class="muted">(необязательно, иначе из email)</small>
-            <input name="username" maxlength="150" pattern="[^@\\s]+"
-              title="Буквы, цифры и . + - _ (без @ и пробелов)" autocomplete="username"></label>
-          <label>Пароль <input name="password" type="password" required minlength="8" autocomplete="new-password"></label>
+            <input name="username" autocomplete="username"></label>
+          <label>Пароль <input name="password" type="password" autocomplete="new-password"></label>
           <p class="muted">Аккаунт сразу может и снимать, и сдавать жильё.</p>
           <button class="button" type="submit">Создать аккаунт</button>
         </form>
