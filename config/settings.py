@@ -160,7 +160,11 @@ REST_FRAMEWORK = {
     "DEFAULT_PARSER_CLASSES": ("rest_framework.parsers.JSONParser",),
     "TEST_REQUEST_DEFAULT_FORMAT": "json",
     # Brute-force protection for login/registration (per client IP).
-    "DEFAULT_THROTTLE_RATES": {"auth": env("AUTH_THROTTLE_RATE", default="10/minute")},
+    "DEFAULT_THROTTLE_RATES": {
+        "auth": env("AUTH_THROTTLE_RATE", default="10/minute"),
+        # Own budget: retyping the email must not use up the login/register limit.
+        "username_suggestion": env("USERNAME_SUGGESTION_THROTTLE_RATE", default="30/minute"),
+    },
     # Number of reverse proxies in front of Django: 0 locally (use the socket address,
     # X-Forwarded-For can't be spoofed), 1 behind Caddy (otherwise every client would
     # share the proxy's IP and one attacker could lock everybody out of login).

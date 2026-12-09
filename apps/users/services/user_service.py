@@ -12,6 +12,11 @@ class UserService:
     def __init__(self, repository: UserRepository | None = None) -> None:
         self.repository = repository or UserRepository()
 
+    def suggest_username(self, email: str) -> str:
+        """A free username for the registration form (first part of the email,
+        a number added if taken). Not reserved: register() checks again."""
+        return self.repository.free_username_for(email)
+
     def register(self, data: dict[str, Any]) -> User:
         """Create a new user with both roles (DEFAULT_ROLES); an administrator
         can take one away later. Without a username one is generated from the

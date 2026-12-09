@@ -118,6 +118,8 @@ export const api = {
     return data.user;
   },
   register: (payload) => request("POST", "/auth/register/", { body: payload, auth: false }),
+  suggestUsername: (email) =>
+    request("GET", "/auth/username-suggestion/", { query: { email }, auth: false }),
   async logout() {
     const current = session.get();
     try {

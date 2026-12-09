@@ -5,6 +5,10 @@ from apps.users.serializers.auth_serializers import (
 )
 from apps.users.serializers.register_serializer import RegisterSerializer
 from apps.users.serializers.user_serializer import UserSerializer
+from apps.users.serializers.username_suggestion_serializers import (
+    UsernameSuggestionQuerySerializer,
+    UsernameSuggestionSerializer,
+)
 
 __all__ = [
     "LoginResponseSerializer",
@@ -12,4 +16,6 @@ __all__ = [
     "LogoutSerializer",
     "RegisterSerializer",
     "UserSerializer",
+    "UsernameSuggestionQuerySerializer",
+    "UsernameSuggestionSerializer",
 ]

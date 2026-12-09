@@ -487,7 +487,7 @@ function loginScreen() {
         <!-- novalidate: all checks are done by the server, errors look the same -->
         <form id="register-form" class="stack" novalidate>
           <label>Email <input name="email" type="email" required autocomplete="email"></label>
-          <label>Имя пользователя <small class="muted">(необязательно, иначе из email)</small>
+          <label>Имя пользователя <small class="muted">(подставится из email, можно изменить)</small>
             <input name="username" autocomplete="username"></label>
           <label>Пароль <input name="password" type="password" autocomplete="new-password"></label>
           <p class="muted">Аккаунт сразу может и снимать, и сдавать жильё.</p>
@@ -513,6 +513,20 @@ function loginScreen() {
     if (account) login(account, account.dataset.email, DEMO_PASSWORD);
   });
   const registerForm = document.getElementById("register-form");
+  const usernameInput = registerForm.username;
+  let suggested = "";
+  // Fill a free username from the email, unless the user typed their own.
+  const suggestUsername = async () => {
+    const email = registerForm.email.value.trim();
+    if (!email.includes("@") || (usernameInput.value && usernameInput.value !== suggested)) return;
+    try {
+      ({ username: suggested } = await api.suggestUsername(email));
+      usernameInput.value = suggested;
+    } catch {
+      // No suggestion (invalid email, rate limit): the server generates one on register.
+    }
+  };
+  registerForm.email.addEventListener("change", suggestUsername);
   registerForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     const payload = Object.fromEntries(new FormData(registerForm));
@@ -520,6 +534,8 @@ function loginScreen() {
     const button = registerForm.querySelector("button");
     if (await act(button, () => api.register(payload), "Аккаунт создан")) {
       await login(button, payload.email, payload.password);
+    } else if (usernameInput.value === suggested) {
+      await suggestUsername();  // our suggestion may have been taken meanwhile
     }
   });
 }
