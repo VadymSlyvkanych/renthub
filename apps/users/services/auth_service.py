@@ -20,10 +20,10 @@ class AuthService:
     def __init__(self, repository: UserRepository | None = None) -> None:
         self.repository = repository or UserRepository()
 
-    def login(self, email: str, password: str) -> AuthResult:
-        # authenticate() looks the user up case-insensitively (UserManager)
-        # and returns None for inactive users.
-        user = authenticate(username=email, password=password)
+    def login(self, login: str, password: str) -> AuthResult:
+        """login is the email or the username (EmailOrUsernameBackend: both
+        case-insensitive; None for inactive users)."""
+        user = authenticate(username=login, password=password)
         if user is None:
             raise InvalidCredentialsError()
 

@@ -118,6 +118,8 @@ if env("CACHE_BACKEND", default="locmem") == "db":
     }
 
 AUTH_USER_MODEL = "users.User"
+# Login with the email or the username (API and admin).
+AUTHENTICATION_BACKENDS = ["apps.users.backends.EmailOrUsernameBackend"]
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},

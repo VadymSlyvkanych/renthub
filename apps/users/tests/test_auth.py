@@ -13,8 +13,8 @@ LOGOUT_URL = reverse("users:logout")
 ME_URL = reverse("users:me")
 
 
-def _login(client, email, password=DEFAULT_PASSWORD):
-    return client.post(LOGIN_URL, {"email": email, "password": password}, format="json")
+def _login(client, login, password=DEFAULT_PASSWORD):
+    return client.post(LOGIN_URL, {"login": login, "password": password}, format="json")
 
 
 def _bearer(client, token):
@@ -53,7 +53,7 @@ def test_login_email_is_case_insensitive(api_client, user_factory):
 
 INVALID_CREDENTIALS_RESPONSE = {
     "error": "INVALID_CREDENTIALS",
-    "detail": "Invalid email or password.",
+    "detail": "Invalid login or password.",
 }
 
 
@@ -81,11 +81,76 @@ def test_inactive_user_cannot_login(api_client, user_factory):
     assert response.data["error"] == "INVALID_CREDENTIALS"
 
 
-def test_login_requires_email_and_password(api_client):
-    response = api_client.post(LOGIN_URL, {}, format="json")
+def test_login_requires_password(api_client):
+    response = api_client.post(LOGIN_URL, {"login": "anna"}, format="json")
 
     assert response.status_code == status.HTTP_400_BAD_REQUEST
-    assert {"email", "password"} <= set(response.data["detail"])
+    assert "password" in response.data["detail"]
+
+
+@pytest.mark.parametrize("login", [None, "", "   "])
+def test_login_requires_login(api_client, login):
+    payload = {"password": "x"} if login is None else {"login": login, "password": "x"}
+
+    response = api_client.post(LOGIN_URL, payload, format="json")
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert "login" in response.data["detail"]
+
+
+# ---------- login by username ----------
+
+
+def test_login_with_username(api_client, user_factory):
+    user = user_factory(email="anna@example.com", username="anna_s")
+
+    response = _login(api_client, "anna_s")
+
+    assert response.status_code == status.HTTP_200_OK, response.data
+    assert response.data["user"]["id"] == user.id
+    assert response.data["user"]["username"] == "anna_s"
+
+
+def test_login_username_is_case_insensitive(api_client, user_factory):
+    user_factory(username="anna_s")
+
+    assert _login(api_client, " Anna_S ").status_code == status.HTTP_200_OK
+
+
+def test_wrong_password_with_username_gives_the_same_error(api_client, user_factory):
+    user_factory(username="anna_s")
+
+    response = _login(api_client, "anna_s", password="Wrong-Pass-123")
+
+    assert response.status_code == status.HTTP_401_UNAUTHORIZED
+    assert response.data == INVALID_CREDENTIALS_RESPONSE
+
+
+def test_unknown_username_gives_the_same_error(api_client):
+    response = _login(api_client, "nobody_here")
+
+    assert response.data == INVALID_CREDENTIALS_RESPONSE
+
+
+def test_inactive_user_cannot_log_in_with_username(api_client, user_factory):
+    user_factory(username="anna_s", is_active=False)
+
+    assert _login(api_client, "anna_s").status_code == status.HTTP_401_UNAUTHORIZED
+
+
+def test_old_email_field_still_works(api_client, renter):
+    """Clients written before login-by-username send {"email": ...}."""
+    response = api_client.post(
+        LOGIN_URL, {"email": renter.email, "password": DEFAULT_PASSWORD}, format="json"
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+
+
+def test_admin_login_accepts_username(client, user_factory):
+    user_factory(username="boss", is_staff=True, is_superuser=True)
+
+    assert client.login(username="boss", password=DEFAULT_PASSWORD)
 
 
 def test_login_ignores_stale_auth_header(api_client, renter):

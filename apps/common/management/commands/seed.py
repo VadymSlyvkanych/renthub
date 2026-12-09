@@ -324,6 +324,8 @@ class Command(BaseCommand):
                 password=DEMO_PASSWORD,
                 first_name=first_name,
                 last_name=last_name,
+                # Log in as "anna" too; generated (anna2...) if a real user took it.
+                username=None if repository.exists_by_username(key) else key,
             )
             for role in roles:
                 repository.add_role(user, role)

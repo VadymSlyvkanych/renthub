@@ -5,9 +5,17 @@ from apps.users.models import User
 
 @admin.register(User)
 class UserAdmin(admin.ModelAdmin):
-    list_display = ("id", "email", "first_name", "last_name", "roles_display", "is_active")
+    list_display = (
+        "id",
+        "email",
+        "username",
+        "first_name",
+        "last_name",
+        "roles_display",
+        "is_active",
+    )
     list_filter = ("groups", "is_active")
-    search_fields = ("email", "first_name", "last_name")
+    search_fields = ("email", "username", "first_name", "last_name")
     filter_horizontal = ("groups", "user_permissions")
 
     @admin.display(description="Roles")

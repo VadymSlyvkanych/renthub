@@ -36,7 +36,15 @@ def test_new_user_gets_both_roles(client):
     assert response.data["email"] == "anna@example.com"
     assert response.data["roles"] == [RoleChoices.LESSOR, RoleChoices.RENTER]
     assert "password" not in response.data
-    assert set(response.data) == {"id", "email", "first_name", "last_name", "roles", "date_joined"}
+    assert set(response.data) == {
+        "id",
+        "email",
+        "username",
+        "first_name",
+        "last_name",
+        "roles",
+        "date_joined",
+    }
 
 
 def test_new_user_is_in_both_groups(client):

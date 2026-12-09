@@ -37,8 +37,9 @@ const DEMO_ACCOUNTS = [
 // User-friendly texts for backend error codes.
 const ERROR_MESSAGES = {
   NETWORK_ERROR: "Нет соединения с сервером.",
-  INVALID_CREDENTIALS: "Неверный email или пароль.",
+  INVALID_CREDENTIALS: "Неверный логин или пароль.",
   EMAIL_ALREADY_EXISTS: "Пользователь с таким email уже существует.",
+  USERNAME_ALREADY_EXISTS: "Это имя пользователя уже занято.",
   THROTTLED: "Слишком много попыток. Подождите минуту.",
   DATE_IN_PAST: "Даты не могут быть в прошлом.",
   START_DATE_GREATER_END_DATE: "Дата выезда должна быть позже даты заезда.",
@@ -141,7 +142,7 @@ function renderNav() {
   }
   document.getElementById("nav").innerHTML = links.join("");
   document.getElementById("account").innerHTML = user
-    ? `<span class="account__name" title="${escapeHtml(user.email)}">${escapeHtml(user.first_name)}
+    ? `<span class="account__name" title="${escapeHtml(user.email)} · @${escapeHtml(user.username ?? "")}">${escapeHtml(user.first_name)}
          <small>${user.roles.map((r) => (r === "LESSOR" ? "арендодатель" : "арендатор")).join(" · ")}</small></span>
        <button class="button button--ghost" data-action="logout">Выйти</button>`
     : `<a class="button" href="#/login">Войти</a>`;
@@ -469,7 +470,7 @@ function loginScreen() {
       <section class="card">
         <h2>Вход</h2>
         <form id="login-form" class="stack">
-          <label>Email <input name="email" type="email" required autocomplete="username"></label>
+          <label>Email или имя пользователя <input name="login" required autocomplete="username"></label>
           <label>Пароль <input name="password" type="password" required autocomplete="current-password"></label>
           <button class="button" type="submit">Войти</button>
         </form>
@@ -486,6 +487,9 @@ function loginScreen() {
         <form id="register-form" class="stack">
           <label>Имя <input name="first_name" required></label>
           <label>Email <input name="email" type="email" required autocomplete="email"></label>
+          <label>Имя пользователя <small class="muted">(необязательно, иначе из email)</small>
+            <input name="username" minlength="3" maxlength="30" pattern="[A-Za-z][A-Za-z0-9_.\-]{2,29}"
+              title="3–30 символов: латинские буквы, цифры, _ . -, начиная с буквы" autocomplete="username"></label>
           <label>Пароль <input name="password" type="password" required minlength="8" autocomplete="new-password"></label>
           <p class="muted">Аккаунт сразу может и снимать, и сдавать жильё.</p>
           <button class="button" type="submit">Создать аккаунт</button>
@@ -493,8 +497,8 @@ function loginScreen() {
       </section>
     </div>`;
 
-  const login = async (button, email, password) => {
-    if (await act(button, () => api.login(email, password))) {
+  const login = async (button, loginValue, password) => {
+    if (await act(button, () => api.login(loginValue, password))) {
       renderNav();
       toast(`Добро пожаловать, ${session.user.first_name}!`, "success");
       window.location.hash = session.hasRole("LESSOR") && !session.hasRole("RENTER") ? "#/incoming" : "#/";
@@ -503,7 +507,7 @@ function loginScreen() {
   const loginForm = document.getElementById("login-form");
   loginForm.addEventListener("submit", (event) => {
     event.preventDefault();
-    login(loginForm.querySelector("button"), loginForm.email.value, loginForm.password.value);
+    login(loginForm.querySelector("button"), loginForm.login.value, loginForm.password.value);
   });
   document.querySelector(".demo").addEventListener("click", (event) => {
     const account = event.target.closest("[data-email]");
@@ -513,6 +517,7 @@ function loginScreen() {
   registerForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     const payload = Object.fromEntries(new FormData(registerForm));
+    if (!payload.username) delete payload.username;  // the server generates one
     const button = registerForm.querySelector("button");
     if (await act(button, () => api.register(payload), "Аккаунт создан")) {
       await login(button, payload.email, payload.password);

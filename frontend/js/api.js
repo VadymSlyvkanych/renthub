@@ -111,8 +111,9 @@ async function request(method, path, { body, query, auth = true, retry = true } 
 
 export const api = {
   // auth
-  async login(email, password) {
-    const data = await request("POST", "/auth/login/", { body: { email, password }, auth: false });
+  // login: email or username
+  async login(login, password) {
+    const data = await request("POST", "/auth/login/", { body: { login, password }, auth: false });
     session.save({ access: data.access, refresh: data.refresh, user: data.user });
     return data.user;
   },

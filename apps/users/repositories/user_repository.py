@@ -13,6 +13,9 @@ class UserRepository:
     def exists_by_email(self, email: str) -> bool:
         return User.objects.filter(email__iexact=email).exists()
 
+    def exists_by_username(self, username: str) -> bool:
+        return User.objects.filter(username__iexact=username).exists()
+
     def create(self, email: str, password: str, **fields: Any) -> User:
         return User.objects.create_user(email=email, password=password, **fields)
 

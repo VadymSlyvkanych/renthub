@@ -8,12 +8,17 @@ class EmailAlreadyExistsError(BadRequestError):
     default_detail = "A user with this email already exists."
 
 
+class UsernameAlreadyExistsError(BadRequestError):
+    code = "USERNAME_ALREADY_EXISTS"
+    default_detail = "This username is already taken."
+
+
 class InvalidCredentialsError(AppError):
-    # Same error for unknown email, wrong password and inactive user,
-    # so the response does not reveal which emails are registered.
+    # Same error for unknown email/username, wrong password and inactive user,
+    # so the response does not reveal which accounts exist.
     status_code = status.HTTP_401_UNAUTHORIZED
     code = "INVALID_CREDENTIALS"
-    default_detail = "Invalid email or password."
+    default_detail = "Invalid login or password."
 
 
 class InvalidRefreshTokenError(BadRequestError):

@@ -1,15 +1,23 @@
+from typing import Any
+
 from rest_framework import serializers
 
-from apps.users.models import User
 from apps.users.serializers.user_serializer import UserSerializer
 
 
 class LoginSerializer(serializers.Serializer):
-    email = serializers.EmailField()
+    login = serializers.CharField(
+        required=False, max_length=254, help_text="Email or username (case-insensitive)."
+    )
+    # Older clients send "email"; it is accepted as the login too.
+    email = serializers.CharField(required=False, max_length=254, help_text="Same as login.")
     password = serializers.CharField(write_only=True, trim_whitespace=False)
 
-    def validate_email(self, value: str) -> str:
-        return User.objects.normalize_email(value)
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        login = (attrs.get("login") or attrs.get("email") or "").strip()
+        if not login:
+            raise serializers.ValidationError({"login": ["This field is required."]})
+        return {"login": login, "password": attrs["password"]}
 
 
 class LogoutSerializer(serializers.Serializer):
