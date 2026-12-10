@@ -58,8 +58,8 @@ def api_client() -> APIClient:
 def user_factory(db) -> Callable[..., User]:
     def create(*, roles: Iterable[str] = (), **fields) -> User:
         number = next(_user_numbers)
+        # Only what registration requires; the username is made from the email.
         fields.setdefault("email", f"user{number}@example.com")
-        fields.setdefault("first_name", f"User{number}")
         fields.setdefault("password", DEFAULT_PASSWORD)
         repository = UserRepository()
         user = repository.create(**fields)
