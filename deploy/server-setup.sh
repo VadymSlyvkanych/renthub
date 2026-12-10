@@ -19,6 +19,7 @@ BRANCH="${BRANCH:-main}"
 APP_DIR="${APP_DIR:-/opt/renthub}"
 SEED_DEMO="${SEED_DEMO:-true}"
 ADMIN_EMAIL="${ADMIN_EMAIL:-admin@example.com}"
+ADMIN_CREDENTIALS="${ADMIN_CREDENTIALS:-/root/renthub-admin-credentials.txt}"
 export DEBIAN_FRONTEND=noninteractive
 
 # 1. Swap: MySQL + Django on a 1 GB server
@@ -142,16 +143,24 @@ done
 if [ "$SEED_DEMO" = "true" ]; then
   $COMPOSE exec -T web python manage.py seed | tail -1
 fi
-if [ ! -f admin-credentials.txt ]; then
+# The password file lives outside the project folder: that folder is the Docker
+# build context, and anything in it would be copied into the image.
+if [ -f "$APP_DIR/admin-credentials.txt" ] && [ ! -f "$ADMIN_CREDENTIALS" ]; then
+  mv "$APP_DIR/admin-credentials.txt" "$ADMIN_CREDENTIALS"   # from older versions of this script
+fi
+if [ ! -f "$ADMIN_CREDENTIALS" ]; then
   ADMIN_PASSWORD="Adm-$(openssl rand -hex 8)"
-  if $COMPOSE exec -T -e DJANGO_SUPERUSER_PASSWORD="$ADMIN_PASSWORD" web \
-      python manage.py createsuperuser --noinput --email "$ADMIN_EMAIL" --first_name Admin >/dev/null 2>&1; then
+  # Only email and password are asked; the username is made from the email.
+  if OUTPUT=$($COMPOSE exec -T -e DJANGO_SUPERUSER_PASSWORD="$ADMIN_PASSWORD" web \
+      python manage.py createsuperuser --noinput --email "$ADMIN_EMAIL" 2>&1); then
     umask 077
-    printf 'Admin: %s\nPassword: %s\n' "$ADMIN_EMAIL" "$ADMIN_PASSWORD" > admin-credentials.txt
+    printf 'Admin: %s\nPassword: %s\n' "$ADMIN_EMAIL" "$ADMIN_PASSWORD" > "$ADMIN_CREDENTIALS"
     umask 022
-    echo "--- admin created, credentials in $APP_DIR/admin-credentials.txt"
-  else
+    echo "--- admin created, credentials in $ADMIN_CREDENTIALS"
+  elif echo "$OUTPUT" | grep -qi "already"; then
     echo "--- admin $ADMIN_EMAIL already exists, skipped"
+  else
+    echo "--- admin NOT created: $OUTPUT"
   fi
 fi
 

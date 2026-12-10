@@ -56,5 +56,5 @@ cat <<EOF
 Server:  $NAME ($ID), IP $IP
 Site:    https://${IP//./-}.sslip.io/   (ready in about 5-7 minutes)
 Watch:   ssh -i ~/.ssh/$KEY_NAME.pem ubuntu@$IP 'sudo tail -f /var/log/renthub-setup.log'
-Admin:   ssh -i ~/.ssh/$KEY_NAME.pem ubuntu@$IP 'sudo cat /opt/renthub/admin-credentials.txt'
+Admin:   ssh -i ~/.ssh/$KEY_NAME.pem ubuntu@$IP 'sudo cat /root/renthub-admin-credentials.txt'
 EOF

@@ -267,7 +267,7 @@ HTTPS, demo data and an admin user. The script prints the address and the comman
 
 ```bash
 ssh -i ~/.ssh/<key>.pem ubuntu@<IP> 'sudo tail -f /var/log/renthub-setup.log'        # progress
-ssh -i ~/.ssh/<key>.pem ubuntu@<IP> 'sudo cat /opt/renthub/admin-credentials.txt'     # admin login
+ssh -i ~/.ssh/<key>.pem ubuntu@<IP> 'sudo cat /root/renthub-admin-credentials.txt'     # admin login
 ```
 
 ### Without the CLI (AWS console)

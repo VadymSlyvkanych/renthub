@@ -25,3 +25,6 @@ media/
 # Local docs and AI assistant instructions
 docs/
 CLAUDE.md
+
+# Server secrets (deploy/server-setup.sh keeps them outside the project)
+admin-credentials.txt

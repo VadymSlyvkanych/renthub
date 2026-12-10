@@ -11,3 +11,6 @@ db.sqlite3
 docs/
 media/
 staticfiles/
+
+# Server secrets (deploy/server-setup.sh keeps them outside the project)
+admin-credentials.txt
