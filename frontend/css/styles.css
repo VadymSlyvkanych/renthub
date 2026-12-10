@@ -183,21 +183,21 @@ legend { font-size: 0.9rem; color: var(--muted); margin-bottom: 0.3rem; }
 .password__toggle:focus-visible { outline: 2px solid #bfdbfe; }
 
 /* ---------- booking calendar (right column) ---------- */
-.booking h3 { margin: 1rem 0 0.5rem; font-size: 1rem; }
-.calendar { margin-bottom: 0.75rem; }
-.calendar__month + .calendar__month { margin-top: 0.9rem; }
-.calendar__head { display: grid; grid-template-columns: 2rem 1fr 2rem; align-items: center; text-align: center; margin-bottom: 0.4rem; }
-.calendar__title { font-weight: 600; }
+.booking h3 { margin: 0.75rem 0 0.4rem; font-size: 0.95rem; }
+.calendar { margin-bottom: 0.5rem; }
+.calendar__month + .calendar__month { margin-top: 0.6rem; }
+.calendar__head { display: grid; grid-template-columns: 1.6rem 1fr 1.6rem; align-items: center; text-align: center; margin-bottom: 0.2rem; }
+.calendar__title { font-weight: 600; font-size: 0.85rem; }
 .calendar__arrow {
-  border: 1px solid var(--border); background: #fff; border-radius: 6px; width: 2rem; height: 2rem;
-  font-size: 1.1rem; line-height: 1; cursor: pointer; color: var(--primary);
+  border: 1px solid var(--border); background: #fff; border-radius: 6px; width: 1.6rem; height: 1.6rem;
+  font-size: 0.95rem; line-height: 1; cursor: pointer; color: var(--primary); padding: 0;
 }
 .calendar__arrow:disabled { color: #cbd5e1; cursor: default; }
-.calendar__grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
-.calendar__weekday { text-align: center; font-size: 0.7rem; color: var(--muted); padding-bottom: 0.2rem; }
+.calendar__grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; }
+.calendar__weekday { text-align: center; font-size: 0.65rem; color: var(--muted); padding-bottom: 0.15rem; }
 .calendar__day {
-  aspect-ratio: 1; border: 0; border-radius: 6px; background: #ecfdf5; color: var(--text);
-  font: inherit; font-size: 0.8rem; cursor: pointer; padding: 0;
+  height: 1.6rem; border: 0; border-radius: 4px; background: #ecfdf5; color: var(--text);
+  font: inherit; font-size: 0.75rem; line-height: 1; cursor: pointer; padding: 0;
 }
 .calendar__day:hover:not(:disabled) { outline: 2px solid var(--primary); }
 .calendar__day:disabled { cursor: default; }
@@ -205,7 +205,7 @@ legend { font-size: 0.9rem; color: var(--muted); margin-bottom: 0.3rem; }
 .calendar__day--booked { background: #fee2e2; color: #b91c1c; text-decoration: line-through; }
 .calendar__day--range { background: #dbeafe; }
 .calendar__day--selected { background: var(--primary); color: #fff; font-weight: 600; text-decoration: none; }
-.calendar__legend { display: flex; gap: 0.8rem; font-size: 0.75rem; color: var(--muted); margin-top: 0.5rem; flex-wrap: wrap; }
+.calendar__legend { display: flex; gap: 0.8rem; font-size: 0.7rem; color: var(--muted); margin-top: 0.4rem; flex-wrap: wrap; }
 .calendar__swatch { display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: 3px; background: #ecfdf5; border: 1px solid var(--border); vertical-align: -1px; }
 .calendar__swatch--booked { background: #fee2e2; border-color: #fca5a5; }
 .calendar__swatch--selected { background: var(--primary); }
