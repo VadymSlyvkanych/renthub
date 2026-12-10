@@ -1,11 +1,12 @@
 from typing import Any
 
-from django.db.models import Avg, Count, IntegerField, OuterRef, QuerySet, Subquery
+from django.db.models import Avg, Count, Exists, IntegerField, OuterRef, QuerySet, Subquery
 from django.db.models.functions import Coalesce
 
 from apps.analytics.models import ListingView
 from apps.listings.models import Address, Listing, ListingPhoto
 from apps.reservations.choices import ReservationStatus
+from apps.reservations.models import Reservation
 from apps.reviews.models import Review
 from apps.users.models import User
 
@@ -56,7 +57,16 @@ class ListingRepository:
         return self._base_queryset().filter(owner=owner)
 
     def get_by_id(self, pk: int, with_photos: bool = False) -> Listing | None:
-        queryset = self._base_queryset()
+        # has_bookings / has_reviews: whether address, type and rooms are locked
+        # (shown to the owner's edit form). EXISTS in the same query.
+        queryset = self._base_queryset().annotate(
+            has_bookings=Exists(
+                Reservation.objects.filter(listing=OuterRef("pk")).exclude(
+                    status__in=FREED_STATUSES
+                )
+            ),
+            has_reviews=Exists(Review.objects.filter(listing=OuterRef("pk"))),
+        )
         if with_photos:  # the detail page: one extra query for all photos
             queryset = queryset.prefetch_related("photos")
         return queryset.filter(pk=pk).first()

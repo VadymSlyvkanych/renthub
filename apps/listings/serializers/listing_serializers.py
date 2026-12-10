@@ -1,6 +1,7 @@
 from django.core.files.storage import default_storage
 from rest_framework import serializers
 
+from apps.listings.constants.listing_constants import ADDRESS_FIELD, LOCKED_LISTING_FIELDS
 from apps.listings.models import Listing
 from apps.listings.serializers.address_serializer import AddressSerializer
 from apps.listings.serializers.photo_serializers import ListingPhotoSerializer
@@ -89,10 +90,18 @@ class ListingSerializer(serializers.ModelSerializer):
 
 
 class ListingDetailSerializer(ListingSerializer):
-    """Output DTO of one listing: all photos in display order."""
+    """Output DTO of one listing: all photos in display order, and which fields
+    can't be changed any more (ListingService.update rule, for edit forms)."""
 
     photos = ListingPhotoSerializer(many=True, read_only=True)
+    locked_fields = serializers.SerializerMethodField()
 
     class Meta(ListingSerializer.Meta):
-        fields = [*ListingSerializer.Meta.fields, "photos"]
+        fields = [*ListingSerializer.Meta.fields, "photos", "locked_fields"]
         read_only_fields = fields
+
+    def get_locked_fields(self, obj: Listing) -> list[str]:
+        # Annotated by ListingRepository.get_by_id; a just-created listing has none.
+        if getattr(obj, "has_bookings", False) or getattr(obj, "has_reviews", False):
+            return [*LOCKED_LISTING_FIELDS, ADDRESS_FIELD]
+        return []

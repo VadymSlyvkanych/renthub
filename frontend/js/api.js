@@ -134,6 +134,7 @@ export const api = {
   listing: (id) => request("GET", `/listings/${id}/`),
   myListings: (query) => request("GET", "/listings/my/", { query }),
   createListing: (payload) => request("POST", "/listings/", { body: payload }),
+  updateListing: (id, payload) => request("PATCH", `/listings/${id}/`, { body: payload }),
   setAvailability: (id, isActive) =>
     request("PATCH", `/listings/${id}/availability/`, { body: { is_active: isActive } }),
   uploadPhoto(listingId, file) {

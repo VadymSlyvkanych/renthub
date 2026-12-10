@@ -115,3 +115,35 @@ def test_admin_shows_locked_fields_read_only(client, user_factory, booked_listin
     assert "title" in form_fields
     address_form = response.context["inline_admin_formsets"][0].formset.forms[0]
     assert "city" not in address_form.fields
+
+
+# ---------- locked_fields in the listing detail (for edit forms) ----------
+
+
+def test_detail_lists_locked_fields_once_booked(api_client, booked_listing):
+    response = api_client.get(detail_url(booked_listing.id))
+
+    assert response.data["locked_fields"] == ["property_type", "rooms", "address"]
+
+
+def test_detail_has_no_locked_fields_before_bookings(api_client, lessor, listing_factory):
+    listing = listing_factory(owner=lessor)
+
+    assert api_client.get(detail_url(listing.id)).data["locked_fields"] == []
+
+
+def test_patch_response_tells_the_same(owner_client, booked_listing):
+    response = owner_client.patch(detail_url(booked_listing.id), {"title": "New title"})
+
+    assert response.data["locked_fields"] == ["property_type", "rooms", "address"]
+
+
+def test_locked_fields_agree_with_update(
+    owner_client, lessor, listing_factory, reservation_factory
+):
+    """What the detail says is locked is exactly what PATCH refuses."""
+    listing = listing_factory(owner=lessor)
+    reservation_factory(listing=listing, status=S.CANCELED)  # freed: not locked
+
+    assert owner_client.get(detail_url(listing.id)).data["locked_fields"] == []
+    assert owner_client.patch(detail_url(listing.id), {"rooms": 7}).status_code == 200

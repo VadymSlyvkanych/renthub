@@ -8,6 +8,7 @@ DESCRIPTION_MAX_LENGTH = 5000
 # editable (the booking keeps its own price snapshot). A different place needs
 # a new listing.
 LOCKED_LISTING_FIELDS = ("property_type", "rooms")
+ADDRESS_FIELD = "address"  # all of its fields are locked
 LOCKED_ADDRESS_FIELDS = ("federal_state", "city", "district", "street", "postal_code")
 PRICE_MAX_DIGITS = 10
 PRICE_DECIMAL_PLACES = 2

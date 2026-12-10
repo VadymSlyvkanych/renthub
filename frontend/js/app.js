@@ -528,7 +528,10 @@ function ownerPanel(listing) {
   return `
     <p>Это ваше объявление.</p>
     <p>Статус: ${listing.is_active ? "показывается в поиске" : '<span class="badge badge--rejected">скрыто</span>'}</p>
-    <button class="button button--ghost" data-action="toggle">${listing.is_active ? "Скрыть" : "Показать"}</button>
+    <div class="actions">
+      <a class="button" href="#/edit-listing/${listing.id}">Редактировать</a>
+      <button class="button button--ghost" data-action="toggle">${listing.is_active ? "Скрыть" : "Показать"}</button>
+    </div>
     <h3>Фото (${listing.photos.length} из ${MAX_PHOTOS})</h3>
     <div class="photo-admin">${listing.photos.map((photo, i) => `
       <div class="photo-admin__item">
@@ -825,27 +828,53 @@ async function myListingsScreen() {
   }
 }
 
+// Fields of the listing form, shared by "new" and "edit". `locked`: field names
+// the server won't change any more (locked_fields from the API).
+function listingFormFields(values = {}, locked = []) {
+  const address = values.address ?? {};
+  const isLocked = (name) => locked.includes(name);
+  const lockedAttr = (name) => (isLocked(name) ? "disabled" : "");
+  const option = (value, label, current) => `<option value="${value}" ${value === current ? "selected" : ""}>${label}</option>`;
+  return `
+    <label>Заголовок <input name="title" required maxlength="200" value="${escapeHtml(values.title ?? "")}"></label>
+    <label>Описание <textarea name="description" rows="4" required maxlength="5000">${escapeHtml(values.description ?? "")}</textarea></label>
+    <div class="row">
+      <label>Цена за ночь, € <input name="price" type="number" min="0.01" step="0.01" required value="${escapeHtml(values.price ?? "")}"></label>
+      <label>Комнат <input name="rooms" type="number" min="1" max="50" required value="${values.rooms ?? 1}" ${lockedAttr("rooms")}></label>
+      <label>Тип <select name="property_type" ${lockedAttr("property_type")}>${Object.entries(PROPERTY_TYPES).map(([v, l]) => option(v, l, values.property_type)).join("")}</select></label>
+    </div>
+    <fieldset class="stack" ${lockedAttr("address")}>
+      <div class="row">
+        <label>Земля <select name="federal_state">${Object.entries(FEDERAL_STATES).map(([v, l]) => option(v, l, address.federal_state ?? "BE")).join("")}</select></label>
+        <label>Город <input name="city" required value="${escapeHtml(address.city ?? "")}"></label>
+        <label>Район <input name="district" value="${escapeHtml(address.district ?? "")}"></label>
+      </div>
+      <div class="row">
+        <label>Улица и дом <input name="street" required value="${escapeHtml(address.street ?? "")}"></label>
+        <label>Индекс <input name="postal_code" required pattern="\\d{5}" title="5 цифр" value="${escapeHtml(address.postal_code ?? "")}"></label>
+      </div>
+    </fieldset>
+    ${locked.length ? `<p class="muted">У объявления есть брони или отзывы, поэтому адрес, тип жилья и число комнат менять нельзя — так отзывы остаются о том же жилье. Заголовок, описание и цену можно менять.</p>` : ""}`;
+}
+
+// Only the fields the form sends: disabled (locked) inputs are not in FormData.
+function readListingForm(form) {
+  const d = Object.fromEntries(new FormData(form));
+  const payload = {};
+  for (const name of ["title", "description", "price", "property_type"]) if (name in d) payload[name] = d[name];
+  if ("rooms" in d) payload.rooms = Number(d.rooms);
+  if ("city" in d) {
+    payload.address = { federal_state: d.federal_state, city: d.city, district: d.district, street: d.street, postal_code: d.postal_code };
+  }
+  return payload;
+}
+
 function newListingScreen() {
   app.innerHTML = `
     <a href="#/my-listings" class="back">← Мои объявления</a>
     <form id="listing-form" class="card stack narrow">
       <h1>Новое объявление</h1>
-      <label>Заголовок <input name="title" required maxlength="200"></label>
-      <label>Описание <textarea name="description" rows="4" required maxlength="5000"></textarea></label>
-      <div class="row">
-        <label>Цена за ночь, € <input name="price" type="number" min="0.01" step="0.01" required></label>
-        <label>Комнат <input name="rooms" type="number" min="1" max="50" value="1" required></label>
-        <label>Тип <select name="property_type">${Object.entries(PROPERTY_TYPES).map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select></label>
-      </div>
-      <div class="row">
-        <label>Земля <select name="federal_state">${Object.entries(FEDERAL_STATES).map(([v, l]) => `<option value="${v}" ${v === "BE" ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-        <label>Город <input name="city" required></label>
-        <label>Район <input name="district"></label>
-      </div>
-      <div class="row">
-        <label>Улица и дом <input name="street" required></label>
-        <label>Индекс <input name="postal_code" required pattern="\\d{5}" title="5 цифр"></label>
-      </div>
+      ${listingFormFields()}
       <label>Фото (JPEG, PNG или WebP, до 5 МБ, до ${MAX_PHOTOS} шт.)
         <input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
       <button class="button" type="submit">Опубликовать</button>
@@ -853,18 +882,42 @@ function newListingScreen() {
   const form = document.getElementById("listing-form");
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const d = Object.fromEntries(new FormData(form));
     let created;
     const ok = await act(form.querySelector("button[type=submit]"), async () => {
-      created = await api.createListing({
-        title: d.title, description: d.description, price: d.price, rooms: Number(d.rooms),
-        property_type: d.property_type,
-        address: { federal_state: d.federal_state, city: d.city, district: d.district, street: d.street, postal_code: d.postal_code },
-      });
+      created = await api.createListing(readListingForm(form));
     }, "Объявление опубликовано");
     if (!ok) return;
     await uploadPhotos(created.id, [...form.photos.files].slice(0, MAX_PHOTOS));
     window.location.hash = `#/listing/${created.id}`;
+  });
+}
+
+async function editListingScreen(id) {
+  app.innerHTML = loading();
+  let listing;
+  try {
+    listing = await api.listing(id);
+  } catch (error) {
+    app.innerHTML = empty(errorText(error));
+    return;
+  }
+  if (listing.owner.id !== session.user.id) {
+    app.innerHTML = empty("Редактировать можно только свои объявления.");
+    return;
+  }
+  app.innerHTML = `
+    <a href="#/listing/${listing.id}" class="back">← К объявлению</a>
+    <form id="listing-form" class="card stack narrow">
+      <h1>Редактирование</h1>
+      ${listingFormFields(listing, listing.locked_fields)}
+      <p class="muted">Фото меняются на странице объявления.</p>
+      <button class="button" type="submit">Сохранить</button>
+    </form>`;
+  const form = document.getElementById("listing-form");
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const ok = await act(form.querySelector("button[type=submit]"), () => api.updateListing(listing.id, readListingForm(form)), "Изменения сохранены");
+    if (ok) window.location.hash = `#/listing/${listing.id}`;
   });
 }
 
@@ -878,6 +931,7 @@ const routes = [
   [/^#\/incoming$/, (_, params) => requireRole("LESSOR", () => incomingScreen(params.get("status") || ""))],
   [/^#\/my-listings$/, () => requireRole("LESSOR", myListingsScreen)],
   [/^#\/new-listing$/, () => requireRole("LESSOR", newListingScreen)],
+  [/^#\/edit-listing\/(\d+)$/, (id) => requireRole("LESSOR", () => editListingScreen(id))],
 ];
 
 function requireRole(role, screen) {
