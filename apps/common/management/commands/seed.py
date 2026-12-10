@@ -7,6 +7,7 @@ Only touches users with emails @demo.example.com and their data.
 """
 
 import random
+from collections import Counter
 from datetime import timedelta
 from decimal import Decimal
 
@@ -28,8 +29,8 @@ from apps.users.repositories import UserRepository
 
 DEMO_DOMAIN = "demo.example.com"
 DEMO_PASSWORD = "Demo-Pass-2026"
-# Drawn demo pictures: a few for the hand-made listings, a cover for the rest.
-SCENARIO_PHOTOS = 3
+# Demo photos (Pexels): several for the hand-made listings, a cover for the rest.
+SCENARIO_PHOTOS = 4
 GENERATED_PHOTOS = 1
 
 USERS = [
@@ -499,10 +500,12 @@ class Command(BaseCommand):
         service = ListingPhotoService()
         scenario_ids = {listing.pk for listing in scenario_listings.values()}
         demo_listings = Listing.objects.filter(owner__email__endswith=DEMO_DOMAIN).order_by("id")
+        numbers = Counter()  # listings of each type so far
         for listing in demo_listings:
             count = SCENARIO_PHOTOS if listing.pk in scenario_ids else GENERATED_PHOTOS
-            for upload in demo_photos(listing.title, listing.property_type, count):
+            for upload in demo_photos(listing.property_type, count, numbers[listing.property_type]):
                 service.add(listing, upload)
+            numbers[listing.property_type] += 1
 
     def _print_summary(self) -> None:
         self.stdout.write(self.style.SUCCESS("Demo data created."))
