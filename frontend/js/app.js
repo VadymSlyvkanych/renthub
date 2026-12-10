@@ -334,13 +334,13 @@ async function listingScreen(id) {
           <span>👁 просмотров: ${listing.views_count}</span>
           <span>Хозяин: ${escapeHtml(listing.owner.username)}</span>
         </div>
-        <h2>${canBook ? "Выберите даты" : "Свободные даты"}</h2>
-        <div id="calendar" class="calendar">${loading()}</div>
         <h2>Отзывы</h2>
         <div id="reviews">${loading()}</div>
       </article>
       <aside class="card booking">
         <div class="listing__price">${money(listing.price)} <small>/ ночь</small></div>
+        <h3>${canBook ? "Выберите даты" : "Свободные даты"}</h3>
+        <div id="calendar" class="calendar">${loading()}</div>
         ${isOwner ? ownerPanel(listing) : canBook ? bookingForm() : `<p class="muted">${user ? "Бронировать могут арендаторы." : '<a href="#/login">Войдите</a>, чтобы забронировать.'}</p>`}
       </aside>
     </div>`;
@@ -401,7 +401,7 @@ const addMonths = (firstOfMonth, months) => {
   return isoDate(date);
 };
 
-// Two months of occupied and free nights. With `selectable`, a click picks
+// A month of occupied and free nights. With `selectable`, a click picks
 // the check-in, the next one the check-out; a stay can't cover an occupied
 // night (leaving on someone's check-in day is fine, as on the server).
 function loadCalendar(listingId, selectable) {
@@ -431,31 +431,21 @@ function loadCalendar(listingId, selectable) {
     return `<button type="button" class="${classes.join(" ")}" data-day="${day}" ${clickable ? "" : "disabled"}>${Number(day.slice(8))}</button>`;
   };
 
-  const monthGrid = (first) => {
-    const name = new Date(`${first}T00:00:00`).toLocaleDateString("ru-RU", { month: "long", year: "numeric" });
-    const title = name[0].toUpperCase() + name.slice(1);
-    const blanks = (new Date(`${first}T00:00:00`).getDay() + 6) % 7;  // Monday first
-    const days = [];
-    for (let day = first; day < addMonths(first, 1); day = addDays(day, 1)) days.push(dayCell(day));
-    return `
-      <div class="calendar__month">
-        <div class="calendar__title">${title}</div>
-        <div class="calendar__grid">
-          ${WEEKDAYS.map((name) => `<span class="calendar__weekday">${name}</span>`).join("")}
-          ${"<span></span>".repeat(blanks)}${days.join("")}
-        </div>
-      </div>`;
-  };
-
   const render = () => {
-    const first = monthStart(info.from_date);
-    const last = addMonths(monthStart(info.to_date), -1);
+    const name = new Date(`${month}T00:00:00`).toLocaleDateString("ru-RU", { month: "long", year: "numeric" });
+    const blanks = (new Date(`${month}T00:00:00`).getDay() + 6) % 7;  // Monday first
+    const days = [];
+    for (let day = month; day < addMonths(month, 1); day = addDays(day, 1)) days.push(dayCell(day));
     box.innerHTML = `
-      <div class="calendar__nav">
-        <button type="button" class="button button--ghost" data-month="-1" ${month <= first ? "disabled" : ""}>‹</button>
-        <button type="button" class="button button--ghost" data-month="1" ${month >= last ? "disabled" : ""}>›</button>
+      <div class="calendar__head">
+        <button type="button" class="calendar__arrow" data-month="-1" aria-label="Предыдущий месяц" ${month <= monthStart(info.from_date) ? "disabled" : ""}>‹</button>
+        <span class="calendar__title">${name[0].toUpperCase() + name.slice(1)}</span>
+        <button type="button" class="calendar__arrow" data-month="1" aria-label="Следующий месяц" ${month >= monthStart(info.to_date) ? "disabled" : ""}>›</button>
       </div>
-      <div class="calendar__months">${monthGrid(month)}${monthGrid(addMonths(month, 1))}</div>
+      <div class="calendar__grid">
+        ${WEEKDAYS.map((weekday) => `<span class="calendar__weekday">${weekday}</span>`).join("")}
+        ${"<span></span>".repeat(blanks)}${days.join("")}
+      </div>
       <div class="calendar__legend">
         <span><i class="calendar__swatch"></i> свободно</span>
         <span><i class="calendar__swatch calendar__swatch--booked"></i> занято</span>
