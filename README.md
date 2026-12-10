@@ -66,6 +66,8 @@ once, screens are drawn by JavaScript from API data.
 ## API conventions
 
 - Interactive docs: **Swagger UI at `/api/docs/`** (click *Authorize* and paste an access token).
+- A ready demo scenario: [`http/demo.http`](http/demo.http) for the REST Client extension
+  (VS Code / Cursor) — login, search, booking conflict, confirmation, review, photos, locked fields.
 - Base URL: `/api/v1/`. Auth: `Authorization: Bearer <access_token>`.
 - Errors: `{"error": "<CODE>", "detail": ...}` with a matching HTTP status.
 - Request bodies are JSON only (others get 415); the one exception is the photo upload
