@@ -7,11 +7,16 @@ LOCATION = "location"
 ROOMS_MIN = "rooms_min"
 ROOMS_MAX = "rooms_max"
 PROPERTY_TYPE = "property_type"
+FEDERAL_STATE = "federal_state"
 ORDERING = "ordering"
 
 SEARCH_MAX_LENGTH = 100
 LOCATION_MAX_LENGTH = 100
 LIST_SEPARATOR = ","  # ?property_type=HOUSE,STUDIO
+LIST_PARAMS = (PROPERTY_TYPE, FEDERAL_STATE)  # may be repeated or comma-separated
+# A search word is also compared with federal state names (Bayern, Berlin) when
+# it is at least this long: shorter words ("an", "in") would hit most names.
+SEARCH_STATE_NAME_MIN_LENGTH = 3
 
 ORDER_PRICE_ASC = "price"
 ORDER_PRICE_DESC = "-price"

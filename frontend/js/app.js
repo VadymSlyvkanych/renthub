@@ -175,8 +175,7 @@ async function searchScreen() {
     <section class="hero">
       <h1>Жильё по всей Германии</h1>
       <form id="search-form" class="search">
-        <input name="search" type="search" placeholder="Ключевые слова: balcony, garden…" value="${escapeHtml(f.search)}">
-        <input name="location" placeholder="Город, район или земля" value="${escapeHtml(f.location)}">
+        <input name="search" type="search" placeholder="Что ищете: balcony, Berlin, Kreuzberg, Bayern…" value="${escapeHtml(f.search)}">
         <button class="button" type="submit">Найти</button>
       </form>
       <div id="popular" class="chips"></div>
@@ -191,6 +190,11 @@ async function searchScreen() {
           <label>Комнат
             <span class="range"><input name="rooms_min" type="number" min="1" max="50" placeholder="от" value="${escapeHtml(f.rooms_min)}">
             <input name="rooms_max" type="number" min="1" max="50" placeholder="до" value="${escapeHtml(f.rooms_max)}"></span></label>
+          <label>Федеральная земля
+            <select name="federal_state">
+              <option value="">Любая</option>
+              ${Object.entries(FEDERAL_STATES).map(([value, label]) => `<option value="${value}" ${f.federal_state?.includes(value) ? "selected" : ""}>${label}</option>`).join("")}
+            </select></label>
           <fieldset><legend>Тип жилья</legend>
             ${Object.entries(PROPERTY_TYPES).map(([value, label]) => `
               <label class="check"><input type="checkbox" name="property_type" value="${value}" ${f.property_type?.includes(value) ? "checked" : ""}> ${label}</label>`).join("")}
@@ -213,7 +217,7 @@ async function searchScreen() {
     const data = new FormData(filterForm);
     return {
       search: searchForm.search.value.trim(),
-      location: searchForm.location.value.trim(),
+      federal_state: data.get("federal_state") ? [data.get("federal_state")] : [],
       price_min: data.get("price_min"), price_max: data.get("price_max"),
       rooms_min: data.get("rooms_min"), rooms_max: data.get("rooms_max"),
       property_type: data.getAll("property_type"),
@@ -255,18 +259,23 @@ async function loadPopularSearches() {
   }
 }
 
+let resultsRequest = 0;  // only the latest search may update the list
+
 async function loadResults(reset) {
   const results = document.getElementById("results");
   const more = document.getElementById("more");
+  const request = ++resultsRequest;
   searchState.page = reset ? 1 : searchState.page + 1;
   if (reset) results.innerHTML = loading();
   try {
     const data = await api.listings({ ...searchState.filters, page: searchState.page });
+    if (request !== resultsRequest) return;  // a newer search has started meanwhile
     const cards = data.results.map(listingCard).join("");
     results.innerHTML = reset ? cards || empty("Ничего не найдено. Попробуйте изменить фильтры.") : results.innerHTML + cards;
     document.getElementById("results-count").textContent = `Найдено объявлений: ${data.count}`;
     more.hidden = !data.next;
   } catch (error) {
+    if (request !== resultsRequest) return;
     if (reset) {
       results.innerHTML = empty(errorText(error));
       more.hidden = true;

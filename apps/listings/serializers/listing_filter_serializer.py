@@ -3,7 +3,7 @@ from typing import Any
 from django.http import QueryDict
 from rest_framework import serializers
 
-from apps.listings.choices import PropertyType
+from apps.listings.choices import FederalState, PropertyType
 from apps.listings.constants import filter_constants as params
 from apps.listings.constants.listing_constants import (
     MAX_ROOMS,
@@ -39,6 +39,10 @@ class ListingFilterSerializer(serializers.Serializer):
     property_type = serializers.ListField(
         child=serializers.ChoiceField(choices=PropertyType.choices), required=False
     )
+    # Exact filter by federal state codes (?federal_state=BY,BE), e.g. from a list.
+    federal_state = serializers.ListField(
+        child=serializers.ChoiceField(choices=FederalState.choices), required=False
+    )
     ordering = serializers.ChoiceField(
         choices=params.ORDERING_CHOICES, required=False, default=params.DEFAULT_ORDERING
     )
@@ -47,20 +51,22 @@ class ListingFilterSerializer(serializers.Serializer):
     def from_query_params(cls, query_params: QueryDict) -> "ListingFilterSerializer":
         """Build the serializer from request.query_params.
 
-        property_type may be repeated (?property_type=A&property_type=B) or
-        comma-separated (?property_type=A,B); both forms are merged.
+        List parameters (property_type, federal_state) may be repeated
+        (?property_type=A&property_type=B) or comma-separated (?property_type=A,B);
+        both forms are merged.
         """
         data: dict[str, Any] = {
-            key: value for key, value in query_params.items() if key != params.PROPERTY_TYPE
+            key: value for key, value in query_params.items() if key not in params.LIST_PARAMS
         }
-        property_types = [
-            item.strip()
-            for raw in query_params.getlist(params.PROPERTY_TYPE)
-            for item in raw.split(params.LIST_SEPARATOR)
-            if item.strip()
-        ]
-        if property_types:
-            data[params.PROPERTY_TYPE] = property_types
+        for name in params.LIST_PARAMS:
+            items = [
+                item.strip()
+                for raw in query_params.getlist(name)
+                for item in raw.split(params.LIST_SEPARATOR)
+                if item.strip()
+            ]
+            if items:
+                data[name] = items
         return cls(data=data)
 
     def validate_search(self, value: str) -> str:

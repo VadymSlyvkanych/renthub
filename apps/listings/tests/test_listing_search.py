@@ -124,6 +124,63 @@ def test_search_without_matches(api_client, catalog):
     assert _ids(api_client.get(URL, {"search": "castle"})) == []
 
 
+# ---------- one search box: words and places ----------
+
+
+@pytest.mark.parametrize(
+    ("search", "expected"),
+    [
+        ("berlin", {"berlin_loft"}),  # city
+        ("schwabing", {"munich_house"}),  # district
+        ("Bayern", {"munich_house", "nuremberg_flat"}),  # federal state name
+        ("balcony bayern", {"nuremberg_flat"}),  # a word and a place together
+        ("balcony altona", {"hamburg_studio"}),
+        ("garden berlin", set()),  # every word must match
+    ],
+)
+def test_search_also_finds_places(api_client, catalog, search, expected):
+    assert _keys(catalog, api_client.get(URL, {"search": search})) == expected
+
+
+def test_search_ignores_state_codes(api_client, catalog):
+    """ "by" is an ordinary word, not Bayern: codes are for federal_state."""
+    assert _keys(catalog, api_client.get(URL, {"search": "by"})) == set()
+
+
+def test_short_words_are_not_matched_with_state_names(api_client, listing_factory):
+    """ "an" is inside "Brandenburg": too short to count as a place."""
+    lake = listing_factory(
+        title="Lake house",
+        description="Quiet",
+        address={"city": "Potsdam", "district": "", "federal_state": "BB"},
+    )
+
+    assert lake.id not in _ids(api_client.get(URL, {"search": "an"}))
+    assert lake.id in _ids(api_client.get(URL, {"search": "brandenburg"}))
+
+
+# ---------- federal_state filter ----------
+
+
+def test_federal_state_filter(api_client, catalog):
+    response = api_client.get(URL, {"federal_state": "BY"})
+
+    assert _keys(catalog, response) == {"munich_house", "nuremberg_flat"}
+
+
+def test_several_federal_states(api_client, catalog):
+    response = api_client.get(URL, {"federal_state": "BE,HH"})
+
+    assert _keys(catalog, response) == {"berlin_loft", "hamburg_studio"}
+
+
+def test_unknown_federal_state_is_400(api_client, catalog):
+    response = api_client.get(URL, {"federal_state": "XX"})
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert "federal_state" in response.data["detail"]
+
+
 # ---------- price & rooms ----------
 
 

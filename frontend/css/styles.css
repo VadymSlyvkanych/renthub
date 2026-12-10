@@ -84,7 +84,7 @@ legend { font-size: 0.9rem; color: var(--muted); margin-bottom: 0.3rem; }
 
 /* ---------- search ---------- */
 .hero { margin-bottom: 1.5rem; }
-.search { display: grid; grid-template-columns: 2fr 1.5fr auto; gap: 0.6rem; }
+.search { display: grid; grid-template-columns: 1fr auto; gap: 0.6rem; }
 .chips { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; margin-top: 0.75rem; }
 .chip { border: 1px solid var(--border); background: #fff; border-radius: 999px; padding: 0.25rem 0.7rem; cursor: pointer; font: inherit; font-size: 0.85rem; }
 .chip small { color: var(--muted); }
