@@ -401,7 +401,9 @@ const addMonths = (firstOfMonth, months) => {
   return isoDate(date);
 };
 
-// A month of occupied and free nights. With `selectable`, a click picks
+const CALENDAR_MONTHS = 2;  // shown one under another in the booking column
+
+// Months of occupied and free nights. With `selectable`, a click picks
 // the check-in, the next one the check-out; a stay can't cover an occupied
 // night (leaving on someone's check-in day is fine, as on the server).
 function loadCalendar(listingId, selectable) {
@@ -431,21 +433,34 @@ function loadCalendar(listingId, selectable) {
     return `<button type="button" class="${classes.join(" ")}" data-day="${day}" ${clickable ? "" : "disabled"}>${Number(day.slice(8))}</button>`;
   };
 
-  const render = () => {
-    const name = new Date(`${month}T00:00:00`).toLocaleDateString("ru-RU", { month: "long", year: "numeric" });
-    const blanks = (new Date(`${month}T00:00:00`).getDay() + 6) % 7;  // Monday first
+  const arrow = (step, label, disabled) =>
+    `<button type="button" class="calendar__arrow" data-month="${step}" aria-label="${label}" ${disabled ? "disabled" : ""}>${step < 0 ? "‹" : "›"}</button>`;
+
+  // The first month carries the "back" arrow, the last one the "forward" arrow.
+  const monthBlock = (first, index) => {
+    const name = new Date(`${first}T00:00:00`).toLocaleDateString("ru-RU", { month: "long", year: "numeric" });
+    const blanks = (new Date(`${first}T00:00:00`).getDay() + 6) % 7;  // Monday first
     const days = [];
-    for (let day = month; day < addMonths(month, 1); day = addDays(day, 1)) days.push(dayCell(day));
+    for (let day = first; day < addMonths(first, 1); day = addDays(day, 1)) days.push(dayCell(day));
+    const lastShown = addMonths(month, CALENDAR_MONTHS - 1);
+    return `
+      <div class="calendar__month">
+        <div class="calendar__head">
+          ${index === 0 ? arrow(-1, "Предыдущий месяц", month <= monthStart(info.from_date)) : "<span></span>"}
+          <span class="calendar__title">${name[0].toUpperCase() + name.slice(1)}</span>
+          ${index === CALENDAR_MONTHS - 1 ? arrow(1, "Следующий месяц", lastShown >= monthStart(info.to_date)) : "<span></span>"}
+        </div>
+        <div class="calendar__grid">
+          ${WEEKDAYS.map((weekday) => `<span class="calendar__weekday">${weekday}</span>`).join("")}
+          ${"<span></span>".repeat(blanks)}${days.join("")}
+        </div>
+      </div>`;
+  };
+
+  const render = () => {
+    const months = Array.from({ length: CALENDAR_MONTHS }, (_, i) => addMonths(month, i));
     box.innerHTML = `
-      <div class="calendar__head">
-        <button type="button" class="calendar__arrow" data-month="-1" aria-label="Предыдущий месяц" ${month <= monthStart(info.from_date) ? "disabled" : ""}>‹</button>
-        <span class="calendar__title">${name[0].toUpperCase() + name.slice(1)}</span>
-        <button type="button" class="calendar__arrow" data-month="1" aria-label="Следующий месяц" ${month >= monthStart(info.to_date) ? "disabled" : ""}>›</button>
-      </div>
-      <div class="calendar__grid">
-        ${WEEKDAYS.map((weekday) => `<span class="calendar__weekday">${weekday}</span>`).join("")}
-        ${"<span></span>".repeat(blanks)}${days.join("")}
-      </div>
+      ${months.map(monthBlock).join("")}
       <div class="calendar__legend">
         <span><i class="calendar__swatch"></i> свободно</span>
         <span><i class="calendar__swatch calendar__swatch--booked"></i> занято</span>

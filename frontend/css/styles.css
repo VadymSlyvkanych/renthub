@@ -185,7 +185,8 @@ legend { font-size: 0.9rem; color: var(--muted); margin-bottom: 0.3rem; }
 /* ---------- booking calendar (right column) ---------- */
 .booking h3 { margin: 1rem 0 0.5rem; font-size: 1rem; }
 .calendar { margin-bottom: 0.75rem; }
-.calendar__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.4rem; }
+.calendar__month + .calendar__month { margin-top: 0.9rem; }
+.calendar__head { display: grid; grid-template-columns: 2rem 1fr 2rem; align-items: center; text-align: center; margin-bottom: 0.4rem; }
 .calendar__title { font-weight: 600; }
 .calendar__arrow {
   border: 1px solid var(--border); background: #fff; border-radius: 6px; width: 2rem; height: 2rem;
