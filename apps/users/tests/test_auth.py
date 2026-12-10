@@ -222,6 +222,18 @@ def test_old_refresh_token_is_revoked_after_rotation(api_client, renter):
     assert response.data["error"] == "TOKEN_NOT_VALID"
 
 
+def test_refresh_token_of_deleted_user_is_invalid_not_a_server_error(api_client, user_factory):
+    """After `seed --reset` a browser may still hold a token of a deleted user."""
+    user = user_factory()
+    refresh = _login(api_client, user.email).data["refresh"]
+    user.delete()
+
+    response = api_client.post(REFRESH_URL, {"refresh": refresh}, format="json")
+
+    assert response.status_code == status.HTTP_401_UNAUTHORIZED
+    assert response.data["error"] == "TOKEN_NOT_VALID"
+
+
 def test_refresh_with_invalid_token(api_client):
     response = api_client.post(REFRESH_URL, {"refresh": "garbage"}, format="json")
 

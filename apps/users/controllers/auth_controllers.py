@@ -13,6 +13,7 @@ from apps.users.serializers import (
     LoginResponseSerializer,
     LoginSerializer,
     LogoutSerializer,
+    RefreshSerializer,
     UserSerializer,
 )
 from apps.users.services import AuthService
@@ -44,9 +45,12 @@ class LoginController(APIView):
 class RefreshController(TokenRefreshView):
     """POST /api/v1/auth/refresh/ -> new access (and rotated refresh) token.
 
-    SimpleJWT's view is reused as is: it rotates the refresh token and
-    blacklists the old one (ROTATE_REFRESH_TOKENS / BLACKLIST_AFTER_ROTATION).
+    SimpleJWT's view: it rotates the refresh token and blacklists the old one
+    (ROTATE_REFRESH_TOKENS / BLACKLIST_AFTER_ROTATION). Our serializer turns a
+    token of a deleted user into 401 instead of 500.
     """
+
+    serializer_class = RefreshSerializer
 
 
 class LogoutController(APIView):
