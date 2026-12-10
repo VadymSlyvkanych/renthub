@@ -1,7 +1,7 @@
 // Service worker: caches the app shell so the app opens offline / installs as a PWA.
 // Its scope is the whole site ("/"), but it handles ONLY the app page and its files:
 // /api/, /admin/, /static/, Swagger etc. always go straight to the server, uncached.
-const CACHE = "renthub-shell-v3";
+const CACHE = "renthub-shell-v4";
 const SHELL = [
   "/",
   "/app/css/styles.css",
@@ -37,8 +37,11 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     fetch(event.request)
       .then((response) => {
-        const copy = response.clone();
-        caches.open(CACHE).then((cache) => cache.put(event.request, copy));
+        // Only good answers replace the offline copy (not a 502 during a redeploy).
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE).then((cache) => cache.put(event.request, copy));
+        }
         return response;
       })
       .catch(() => caches.match(event.request).then((cached) => cached || caches.match("/"))),

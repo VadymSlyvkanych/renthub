@@ -79,9 +79,12 @@ class ListingPhotoService:
                     raise InvalidPhotoError()
                 if source.width * source.height > PHOTO_MAX_PIXELS:
                     raise InvalidPhotoError("The image has too many pixels.")
+                # Shrink first, then work on the small copy: memory stays low.
+                # draft() lets JPEG decode straight at 1/2, 1/4 or 1/8 size.
+                source.draft("RGB", (PHOTO_MAX_SIDE, PHOTO_MAX_SIDE))
+                source.thumbnail((PHOTO_MAX_SIDE, PHOTO_MAX_SIDE))
                 image = ImageOps.exif_transpose(source)  # phones store rotation in EXIF
                 image = _flatten(image)
-                image.thumbnail((PHOTO_MAX_SIDE, PHOTO_MAX_SIDE))
                 buffer = BytesIO()
                 image.save(buffer, "JPEG", quality=PHOTO_JPEG_QUALITY, optimize=True)
         except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:

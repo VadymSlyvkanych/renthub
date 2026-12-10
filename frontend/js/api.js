@@ -15,6 +15,9 @@ export class ApiError extends Error {
 
 // ---------- session (tokens + current user) ----------
 
+// Fired whenever the user logs in or out (also when the session just expires).
+export const SESSION_EVENT = "renthub:session";
+
 export const session = {
   get() {
     try {
@@ -25,9 +28,12 @@ export const session = {
   },
   save(data) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    window.dispatchEvent(new Event(SESSION_EVENT));
   },
+  // Also called when a token refresh fails: the page learns about it by the event.
   clear() {
     localStorage.removeItem(STORAGE_KEY);
+    window.dispatchEvent(new Event(SESSION_EVENT));
   },
   get user() {
     return this.get()?.user ?? null;

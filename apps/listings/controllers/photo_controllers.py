@@ -4,10 +4,12 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.common.openapi import error_responses
 from apps.common.permissions import HasPermission, IsOwner
+from apps.listings.constants.photo_constants import PHOTO_UPLOAD_THROTTLE_SCOPE
 from apps.listings.models import Listing
 from apps.listings.serializers import (
     ListingPhotoOrderSerializer,
@@ -35,6 +37,8 @@ class ListingPhotoUploadController(_OwnListingPhotosMixin, APIView):
 
     # The only endpoint that accepts multipart: files can't be sent as JSON.
     parser_classes = [MultiPartParser]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = PHOTO_UPLOAD_THROTTLE_SCOPE
 
     @extend_schema(
         tags=["listings"],

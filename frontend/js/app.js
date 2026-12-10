@@ -1,5 +1,5 @@
 // RentHub demo client: hash router + screens. No framework, no build step.
-import { api, ApiError, session } from "./api.js";
+import { api, ApiError, SESSION_EVENT, session } from "./api.js";
 
 // ---------- constants (mirror backend choices) ----------
 
@@ -157,8 +157,11 @@ function highlightActiveLink() {
 
 document.getElementById("account").addEventListener("click", async (event) => {
   if (event.target.closest("[data-action=logout]")) {
-    await api.logout();
-    renderNav();
+    try {
+      await api.logout();  // revokes the refresh token; the session is cleared in any case
+    } catch {
+      // offline or server error: locally we are logged out anyway
+    }
     toast("Вы вышли из аккаунта");
     window.location.hash = "#/";
   }
@@ -266,15 +269,17 @@ async function loadResults(reset) {
   const request = ++resultsRequest;
   searchState.page = reset ? 1 : searchState.page + 1;
   if (reset) results.innerHTML = loading();
+  more.disabled = true;  // a second click would skip a page
   try {
     const data = await api.listings({ ...searchState.filters, page: searchState.page });
-    if (request !== resultsRequest) return;  // a newer search has started meanwhile
+    // A newer search has started, or the user has left the search screen.
+    if (request !== resultsRequest || !results.isConnected) return;
     const cards = data.results.map(listingCard).join("");
     results.innerHTML = reset ? cards || empty("Ничего не найдено. Попробуйте изменить фильтры.") : results.innerHTML + cards;
     document.getElementById("results-count").textContent = `Найдено объявлений: ${data.count}`;
     more.hidden = !data.next;
   } catch (error) {
-    if (request !== resultsRequest) return;
+    if (request !== resultsRequest || !results.isConnected) return;
     if (reset) {
       results.innerHTML = empty(errorText(error));
       more.hidden = true;
@@ -283,6 +288,8 @@ async function loadResults(reset) {
       searchState.page -= 1;
       toast(errorText(error), "error");
     }
+  } finally {
+    if (request === resultsRequest) more.disabled = false;
   }
 }
 
@@ -307,14 +314,16 @@ function listingCard(listing) {
 // ---------- screen: listing details ----------
 
 async function listingScreen(id) {
+  const token = routeToken;
   app.innerHTML = loading();
   let listing;
   try {
     listing = await api.listing(id);
   } catch (error) {
-    app.innerHTML = empty(errorText(error));
+    if (isCurrent(token)) app.innerHTML = empty(errorText(error));
     return;
   }
+  if (!isCurrent(token)) return;  // the user has gone to another screen meanwhile
   const user = session.user;
   const isOwner = user && user.id === listing.owner.id;
   const canBook = session.hasRole("RENTER") && !isOwner && listing.is_active;
@@ -892,14 +901,16 @@ function newListingScreen() {
 }
 
 async function editListingScreen(id) {
+  const token = routeToken;
   app.innerHTML = loading();
   let listing;
   try {
     listing = await api.listing(id);
   } catch (error) {
-    app.innerHTML = empty(errorText(error));
+    if (isCurrent(token)) app.innerHTML = empty(errorText(error));
     return;
   }
+  if (!isCurrent(token)) return;  // the user has gone to another screen meanwhile
   if (listing.owner.id !== session.user.id) {
     app.innerHTML = empty("Редактировать можно только свои объявления.");
     return;
@@ -946,7 +957,13 @@ function requireRole(role, screen) {
   screen();
 }
 
+// Screens load data asynchronously; a response that arrives after the user has
+// moved on must not replace the newer screen.
+let routeToken = 0;
+const isCurrent = (token) => token === routeToken;
+
 function route() {
+  routeToken += 1;
   const [path, queryString] = (window.location.hash || "#/").split("?");
   const params = new URLSearchParams(queryString);
   highlightActiveLink();
@@ -959,6 +976,7 @@ function route() {
 }
 
 window.addEventListener("hashchange", route);
+window.addEventListener(SESSION_EVENT, renderNav);  // login, logout, expired session
 renderNav();
 route();
 

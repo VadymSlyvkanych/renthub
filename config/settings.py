@@ -164,6 +164,8 @@ REST_FRAMEWORK = {
         "auth": env("AUTH_THROTTLE_RATE", default="10/minute"),
         # Own budget: retyping the email must not use up the login/register limit.
         "username_suggestion": env("USERNAME_SUGGESTION_THROTTLE_RATE", default="30/minute"),
+        # Per user: decoding photos is the heaviest work on a small server.
+        "photo_upload": env("PHOTO_UPLOAD_THROTTLE_RATE", default="60/hour"),
     },
     # Number of reverse proxies in front of Django: 0 locally (use the socket address,
     # X-Forwarded-For can't be spoofed), 1 behind Caddy (otherwise every client would
@@ -192,4 +194,28 @@ SIMPLE_JWT = {
     "REFRESH_TOKEN_LIFETIME": timedelta(days=env.int("JWT_REFRESH_DAYS", default=7)),
     "ROTATE_REFRESH_TOKENS": True,
     "BLACKLIST_AFTER_ROTATION": True,
+}
+
+# Logs go to the console: in Docker that is `docker compose logs web`, kept by
+# Docker. Without this, Django prints nothing with DEBUG=False (it would only
+# e-mail ADMINS), so a crash in the admin left no trace.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "plain": {"format": "{asctime} {levelname} {name}: {message}", "style": "{"},
+    },
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "formatter": "plain"},
+    },
+    # Our code (apps.*) and libraries.
+    "root": {"handlers": ["console"], "level": env("LOG_LEVEL", default="INFO")},
+    "loggers": {
+        # ERROR: unhandled exceptions (500); 4xx are already in the access log.
+        "django": {
+            "handlers": ["console"],
+            "level": env("DJANGO_LOG_LEVEL", default="ERROR"),
+            "propagate": False,
+        },
+    },
 }

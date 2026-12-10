@@ -3,6 +3,9 @@
 {$SITE_ADDRESS} {
 	encode zstd gzip
 
+	# Browsers remember to use HTTPS only (no plain-HTTP first visit to intercept).
+	header Strict-Transport-Security "max-age=31536000"
+
 	# Largest request: a 5 MB photo plus multipart overhead, with a margin.
 	request_body {
 		max_size 12MB

@@ -7,6 +7,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from PIL import Image
 from rest_framework import status
+from rest_framework.throttling import ScopedRateThrottle
 
 from apps.listings.constants.photo_constants import PHOTO_MAX_PER_LISTING, PHOTO_MAX_SIDE
 from apps.listings.models import ListingPhoto
@@ -325,3 +326,12 @@ def test_admin_shows_photos_read_only(client, user_factory, listing):
 
     assert response.status_code == 200
     assert b"/media/listings/" in response.content
+
+
+def test_uploads_are_rate_limited_per_user(owner_client, listing, monkeypatch):
+    # DRF reads the rates once at import: patch them for this test.
+    monkeypatch.setitem(ScopedRateThrottle.THROTTLE_RATES, "photo_upload", "2/minute")
+
+    statuses = [_upload(owner_client, listing.id).status_code for _ in range(3)]
+
+    assert statuses == [status.HTTP_201_CREATED, status.HTTP_201_CREATED, 429]
