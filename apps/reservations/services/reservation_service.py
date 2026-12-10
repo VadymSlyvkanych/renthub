@@ -6,10 +6,12 @@ from django.db import transaction
 from django.db.models import QuerySet
 from django.utils import timezone
 
+from apps.common.errors import AppError
 from apps.listings.models import Listing
 from apps.listings.services import ListingService
 from apps.reservations.choices import ReservationStatus
 from apps.reservations.constants.reservation_constants import (
+    ACTION_ORDER,
     CANCELLATION_DEADLINE_DAYS,
     LESSOR_TRANSITIONS,
     MAX_ADVANCE_DAYS,
@@ -112,8 +114,9 @@ class ReservationService:
         return queryset.order_by("-start_date", "-id")
 
     def list_incoming(self, owner: User, status: str | None) -> QuerySet[Reservation]:
-        """Reservations of the owner's listings, pending ones first."""
-        return self.repository.incoming_for_owner(owner, status)
+        """Reservations of the owner's listings, pending ones first. The status
+        filter uses the effective status: an overdue request counts as EXPIRED."""
+        return self.repository.incoming_for_owner(owner, status, timezone.now())
 
     # ---------- status changes ----------
 
@@ -125,10 +128,8 @@ class ReservationService:
             if reservation is None or not self._is_participant(reservation, user):
                 raise ReservationNotFoundError()
 
-            role = RoleChoices.RENTER if reservation.user_id == user.pk else RoleChoices.LESSOR
-            transitions = RENTER_TRANSITIONS if role == RoleChoices.RENTER else LESSOR_TRANSITIONS
-            allowed_for_role = set().union(*transitions.values())
-            if new_status not in allowed_for_role:
+            role = self._role_of(reservation, user)
+            if new_status not in self._role_targets(role):
                 raise StatusNotAllowedForRoleError()
 
             # An unanswered request past its deadline can't be confirmed or
@@ -137,15 +138,58 @@ class ReservationService:
             if expired:
                 self.repository.update_status(reservation, ReservationStatus.EXPIRED)
             else:
-                if new_status not in transitions.get(reservation.status, set()):
-                    raise InvalidStatusTransitionError(
-                        f"Cannot change status from {reservation.status} to {new_status}."
-                    )
-                self._check_dates_for_status(reservation, new_status, role)
+                self._check_change(reservation, role, new_status)
                 canceled_by = role if new_status == ReservationStatus.CANCELED else ""
                 return self.repository.update_status(reservation, new_status, canceled_by)
         # Raised after the commit, so the EXPIRED status is saved.
         raise ReservationExpiredError()
+
+    # ---------- what a user may do now (for clients) ----------
+
+    def available_actions(self, reservation: Reservation, user: User | AnonymousUser) -> list[str]:
+        """Statuses `user` could set right now: exactly the checks of
+        change_status, without changing anything. Clients show buttons from it
+        instead of repeating the rules."""
+        if not self._is_participant(reservation, user) or reservation.is_overdue():
+            return []
+        role = self._role_of(reservation, user)
+        actions = []
+        for new_status in ACTION_ORDER:
+            if new_status not in self._role_targets(role):
+                continue
+            try:
+                self._check_change(reservation, role, new_status)
+            except AppError:
+                continue
+            actions.append(new_status)
+        return actions
+
+    @staticmethod
+    def can_review(reservation: Reservation, user: User | AnonymousUser) -> bool:
+        """The guest may review this stay now (ReviewService.create checks the same)."""
+        return (
+            user.pk == reservation.user_id
+            and reservation.is_reviewable(timezone.localdate())
+            and not getattr(reservation, "has_review", False)
+        )
+
+    @staticmethod
+    def _role_of(reservation: Reservation, user: User | AnonymousUser) -> str:
+        return RoleChoices.RENTER if reservation.user_id == user.pk else RoleChoices.LESSOR
+
+    @staticmethod
+    def _role_targets(role: str) -> set[str]:
+        transitions = RENTER_TRANSITIONS if role == RoleChoices.RENTER else LESSOR_TRANSITIONS
+        return set().union(*transitions.values())
+
+    def _check_change(self, reservation: Reservation, role: str, new_status: str) -> None:
+        """The state machine and the date rules; raises a domain error."""
+        transitions = RENTER_TRANSITIONS if role == RoleChoices.RENTER else LESSOR_TRANSITIONS
+        if new_status not in transitions.get(reservation.status, set()):
+            raise InvalidStatusTransitionError(
+                f"Cannot change status from {reservation.status} to {new_status}."
+            )
+        self._check_dates_for_status(reservation, new_status, role)
 
     def change_status_on_behalf(self, pk: int, new_status: str, role: str) -> Reservation:
         """Status change from the admin site, with all the usual rules: applied
@@ -170,8 +214,10 @@ class ReservationService:
         today = timezone.localdate()
         if new_status == ReservationStatus.CANCELED:
             if role == RoleChoices.RENTER:
+                # The deadline protects the lessor's confirmed booking; a request
+                # nobody has accepted yet can always be withdrawn.
                 deadline = reservation.start_date - timedelta(days=CANCELLATION_DEADLINE_DAYS)
-                if today > deadline:
+                if reservation.status == ReservationStatus.CONFIRMED and today > deadline:
                     raise CantBeCanceledError()
             elif today >= reservation.start_date:
                 raise LessorCantCancelError()

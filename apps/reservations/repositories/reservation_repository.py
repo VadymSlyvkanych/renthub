@@ -85,15 +85,23 @@ class ReservationRepository:
     ) -> QuerySet[Reservation]:
         return queryset.exclude(self._active_q(now, today))
 
-    def incoming_for_owner(self, owner: User, status: str | None) -> QuerySet[Reservation]:
+    def incoming_for_owner(
+        self, owner: User, status: str | None, now: datetime
+    ) -> QuerySet[Reservation]:
         queryset = self._base_queryset().filter(listing__owner=owner)
-        if status:
+        # Filter and sort by the effective status: an overdue request is EXPIRED
+        # even before expire_reservations has stored that.
+        overdue = ReservationQuerySet.overdue_q(now)
+        if status == ReservationStatus.PENDING:
+            queryset = queryset.filter(status=status).exclude(overdue)
+        elif status == ReservationStatus.EXPIRED:
+            queryset = queryset.filter(Q(status=status) | overdue)
+        elif status:
             queryset = queryset.filter(status=status)
+        rank = {value: position for position, value in enumerate(INCOMING_STATUS_ORDER)}
         status_rank = Case(
-            *[
-                When(status=value, then=Value(rank))
-                for rank, value in enumerate(INCOMING_STATUS_ORDER)
-            ],
+            When(overdue, then=Value(rank[ReservationStatus.EXPIRED])),
+            *[When(status=value, then=Value(position)) for value, position in rank.items()],
             output_field=IntegerField(),
         )
         return queryset.order_by(status_rank, "start_date", "id")

@@ -59,14 +59,15 @@ def test_confirm_action_goes_through_the_service(admin_client_, reservation_fact
 
 def test_cancel_action_applies_renter_rules(admin_client_, reservation_factory):
     allowed = reservation_factory(start=10)
-    too_late = reservation_factory(start=1)  # renter can't cancel later than 2 days before
+    # a confirmed booking can't be canceled by the renter later than 2 days before
+    too_late = reservation_factory(start=1, status=S.CONFIRMED)
 
     response = _run_action(admin_client_, "cancel_as_renter", allowed, too_late)
 
     allowed.refresh_from_db()
     too_late.refresh_from_db()
     assert allowed.status == S.CANCELED
-    assert too_late.status == S.PENDING
+    assert too_late.status == S.CONFIRMED
     errors = [str(m) for m in get_messages(response.wsgi_request) if m.level_tag == "error"]
     assert errors == [f"#{too_late.pk}: {CantBeCanceledError.default_detail}"]
 

@@ -42,6 +42,9 @@ LESSOR_TRANSITIONS: dict[str, set[str]] = {
     S.CONFIRMED: {S.CHECKED_IN, S.CANCELED},
 }
 
+# Order of available_actions (buttons in clients): positive actions first.
+ACTION_ORDER = [S.CONFIRMED, S.CHECKED_IN, S.REJECTED, S.CANCELED]
+
 # Order of the lessor's incoming list: what needs action comes first.
 INCOMING_STATUS_ORDER = [
     S.PENDING,

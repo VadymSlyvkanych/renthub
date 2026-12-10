@@ -53,14 +53,17 @@ class ReservationQuerySet(models.QuerySet["Reservation"]):
     def holding(self, now: datetime | None = None) -> models.QuerySet:
         return self.filter(self.holding_q(now or timezone.now()))
 
-    def overdue(self, now: datetime | None = None) -> models.QuerySet:
+    @staticmethod
+    def overdue_q(now: datetime) -> models.Q:
         """PENDING requests the lessor did not answer in time: 48 hours have
         passed or the check-in day is over."""
-        now = now or timezone.now()
-        return self.filter(status=ReservationStatus.PENDING).filter(
+        return models.Q(status=ReservationStatus.PENDING) & (
             models.Q(created_at__lte=response_cutoff(now))
             | models.Q(start_date__lt=timezone.localdate(now))
         )
+
+    def overdue(self, now: datetime | None = None) -> models.QuerySet:
+        return self.filter(self.overdue_q(now or timezone.now()))
 
     def overlapping(self, listing_id: int, start_date: date, end_date: date) -> models.QuerySet:
         """Bookings of the listing that hold any night of [start_date, end_date).
@@ -160,6 +163,17 @@ class Reservation(models.Model):
 
     def __str__(self) -> str:
         return f"#{self.pk} {self.listing_id}: {self.start_date} → {self.end_date} ({self.status})"
+
+    @property
+    def effective_status(self) -> str:
+        """The status as users should see it: an overdue request is EXPIRED
+        already, even before expire_reservations stores that."""
+        return ReservationStatus.EXPIRED if self.is_overdue() else self.status
+
+    def is_reviewable(self, today: date) -> bool:
+        """The stay can be reviewed: accepted by the lessor and the check-out
+        day has come (ReviewService adds: by its guest, only once)."""
+        return self.status in ACCEPTED_STATUSES and self.end_date <= today
 
     def is_overdue(self, now: datetime | None = None) -> bool:
         """Python twin of ReservationQuerySet.overdue() for a loaded booking."""

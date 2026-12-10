@@ -35,7 +35,10 @@ class ReservationCreateController(APIView):
         serializer = ReservationCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         reservation = ReservationService().create(request.user, **serializer.validated_data)
-        return Response(ReservationSerializer(reservation).data, status=status.HTTP_201_CREATED)
+        return Response(
+            ReservationSerializer(reservation, context={"request": request}).data,
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class MyReservationsController(APIView):
@@ -91,7 +94,7 @@ class ReservationDetailController(APIView):
     )
     def get(self, request: Request, pk: int) -> Response:
         reservation = ReservationService().get_for_participant(pk, request.user)
-        return Response(ReservationSerializer(reservation).data)
+        return Response(ReservationSerializer(reservation, context={"request": request}).data)
 
 
 class ReservationStatusController(APIView):
@@ -114,7 +117,7 @@ class ReservationStatusController(APIView):
         reservation = ReservationService().change_status(
             request.user, pk, serializer.validated_data["status"]
         )
-        return Response(ReservationSerializer(reservation).data)
+        return Response(ReservationSerializer(reservation, context={"request": request}).data)
 
 
 class BookedDatesController(APIView):

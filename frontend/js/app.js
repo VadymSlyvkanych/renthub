@@ -23,7 +23,6 @@ const STATUS_LABELS = {
 };
 // Who canceled (Reservation.canceled_by).
 const CANCELED_BY_LABELS = { RENTER: "гостем", LESSOR: "арендодателем" };
-const CANCELLATION_DEADLINE_DAYS = 2;
 const MAX_PHOTOS = 10;
 const DEMO_PASSWORD = "Demo-Pass-2026";
 const DEMO_ACCOUNTS = [
@@ -47,7 +46,7 @@ const ERROR_MESSAGES = {
   DATE_IS_OCCUPIED: "Эти даты уже заняты.",
   CANNOT_BOOK_OWN_LISTING: "Нельзя бронировать своё объявление.",
   BOOKING_TOO_FAR_AHEAD: "Бронировать можно не больше чем на год вперёд.",
-  CANT_BE_CANCELED: "Отменить можно не позже чем за 2 дня до заезда.",
+  CANT_BE_CANCELED: "Подтверждённую бронь можно отменить не позже чем за 2 дня до заезда.",
   LESSOR_CANT_CANCEL: "Арендодатель может отменить бронь только до дня заезда.",
   RESERVATION_EXPIRED: "Заявка истекла: арендодатель не ответил вовремя.",
   CHECK_IN_TOO_EARLY: "Заселение возможно с дня заезда.",
@@ -411,7 +410,7 @@ function loadCalendar(listingId, selectable) {
   const calendar = { onChange: () => {}, reload: () => fetchAndRender() };
   let info = null;
   let nights = new Set();
-  let month = monthStart(todayIso());
+  let month = null;  // first shown month, set from the server's from_date
   let start = null;
   let end = null;
 
@@ -491,6 +490,7 @@ function loadCalendar(listingId, selectable) {
       box.innerHTML = empty(errorText(error));
       return;
     }
+    month ??= monthStart(info.from_date);  // "today" in the project's time zone
     nights = new Set();
     for (const period of info.periods) {
       for (let day = period.start_date; day < period.end_date; day = addDays(day, 1)) nights.add(day);
@@ -722,7 +722,8 @@ async function bookingsScreen(state = "active") {
   box.addEventListener("click", async (event) => {
     const button = event.target.closest("[data-action=cancel]");
     if (button && confirm("Отменить бронь?")) {
-      if (await act(button, () => api.setBookingStatus(button.dataset.id, "CANCELED"), "Бронь отменена")) bookingsScreen(state);
+      await act(button, () => api.setBookingStatus(button.dataset.id, "CANCELED"), "Бронь отменена");
+      bookingsScreen(state);  // also after an error: the booking may have changed meanwhile
     }
   });
   box.addEventListener("submit", async (event) => {
@@ -738,9 +739,9 @@ async function bookingsScreen(state = "active") {
 }
 
 function renterBookingCard(booking) {
-  const today = todayIso();
-  const canCancel = ["PENDING", "CONFIRMED"].includes(booking.status) && daysBetween(today, booking.start_date) >= CANCELLATION_DEADLINE_DAYS;
-  const canReview = ["CONFIRMED", "CHECKED_IN"].includes(booking.status) && booking.end_date <= today && !booking.has_review;
+  // What is allowed comes from the server (available_actions, can_review).
+  const canCancel = booking.available_actions.includes("CANCELED");
+  const canReview = booking.can_review;
   return `
     <div class="card booking-card">
       ${bookingSummary(booking)}
@@ -791,25 +792,23 @@ async function incomingScreen(status = "") {
     if (!button) return;
     const messages = { CONFIRMED: "Бронь подтверждена", REJECTED: "Бронь отклонена", CHECKED_IN: "Гость заселён", CANCELED: "Бронь отменена" };
     if (button.dataset.status === "CANCELED" && !confirm("Отменить подтверждённую бронь? Гость получит отказ.")) return;
-    if (await act(button, () => api.setBookingStatus(button.dataset.id, button.dataset.status), messages[button.dataset.status])) {
-      incomingScreen(status);
-    }
+    await act(button, () => api.setBookingStatus(button.dataset.id, button.dataset.status), messages[button.dataset.status]);
+    incomingScreen(status);  // also after an error (e.g. the request has just expired)
   });
 }
 
+// Buttons for the lessor's actions; which ones apply is decided by the server.
+const LESSOR_ACTIONS = {
+  CONFIRMED: { label: "Подтвердить", style: "button" },
+  CHECKED_IN: { label: "Заселить", style: "button" },
+  REJECTED: { label: "Отклонить", style: "button button--danger" },
+  CANCELED: { label: "Отменить", style: "button button--danger" },
+};
+
 function lessorBookingCard(booking) {
-  const actions = [];
-  if (booking.status === "PENDING") {
-    actions.push(`<button class="button" data-id="${booking.id}" data-status="CONFIRMED">Подтвердить</button>`);
-    actions.push(`<button class="button button--danger" data-id="${booking.id}" data-status="REJECTED">Отклонить</button>`);
-  }
-  const today = todayIso();
-  if (booking.status === "CONFIRMED" && booking.start_date <= today && today < booking.end_date) {
-    actions.push(`<button class="button" data-id="${booking.id}" data-status="CHECKED_IN">Заселить</button>`);
-  }
-  if (booking.status === "CONFIRMED" && today < booking.start_date) {
-    actions.push(`<button class="button button--danger" data-id="${booking.id}" data-status="CANCELED">Отменить</button>`);
-  }
+  const actions = booking.available_actions
+    .filter((action) => LESSOR_ACTIONS[action])
+    .map((action) => `<button class="${LESSOR_ACTIONS[action].style}" data-id="${booking.id}" data-status="${action}">${LESSOR_ACTIONS[action].label}</button>`);
   return `<div class="card booking-card">${bookingSummary(booking, { showGuest: true })}<div class="actions">${actions.join("")}</div></div>`;
 }
 

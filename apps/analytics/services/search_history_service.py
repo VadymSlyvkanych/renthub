@@ -3,6 +3,7 @@ from django.db.models import QuerySet
 
 from apps.analytics.models import SearchQuery
 from apps.analytics.repositories import SearchQueryRepository
+from apps.listings.constants.filter_constants import SEARCH_MAX_LENGTH
 from apps.users.models import User
 
 
@@ -14,7 +15,9 @@ class SearchHistoryService:
 
     @staticmethod
     def normalize(query: str) -> str:
-        return " ".join(query.lower().split())
+        # Lowercasing can make text longer ("İ" -> "i̇", 2 characters): cut it to
+        # the column size, or MySQL (strict mode) would fail the whole search.
+        return " ".join(query.lower().split())[:SEARCH_MAX_LENGTH].strip()
 
     def record(self, query: str, user: User | AnonymousUser) -> None:
         normalized = self.normalize(query)

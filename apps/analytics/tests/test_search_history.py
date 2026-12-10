@@ -163,3 +163,13 @@ def test_my_searches_newest_first_only_mine(renter, user_factory, auth_client_fa
 
 def test_my_searches_require_auth(api_client):
     assert api_client.get(MY_URL).status_code == http.HTTP_401_UNAUTHORIZED
+
+
+def test_phrase_longer_after_lowercasing_still_fits(api_client):
+    """ "İ".lower() is 2 characters: 100 of them become 200. The query is
+    valid (100 characters), so it must be stored cut to the column size."""
+    response = api_client.get(reverse("listings:list"), {"search": "İ" * 100})
+
+    assert response.status_code == 200
+    stored = SearchQuery.objects.get().query
+    assert len(stored) <= SearchQuery._meta.get_field("query").max_length

@@ -49,7 +49,7 @@ class InvalidStatusTransitionError(ConflictError):
 
 class CantBeCanceledError(BadRequestError):
     code = "CANT_BE_CANCELED"
-    default_detail = "A reservation can be canceled no later than 2 days before check-in."
+    default_detail = "A confirmed reservation can be canceled no later than 2 days before check-in."
 
 
 class CheckInTooEarlyError(BadRequestError):
