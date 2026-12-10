@@ -334,6 +334,8 @@ async function listingScreen(id) {
           <span>👁 просмотров: ${listing.views_count}</span>
           <span>Хозяин: ${escapeHtml(listing.owner.username)}</span>
         </div>
+        <h2>${canBook ? "Выберите даты" : "Свободные даты"}</h2>
+        <div id="calendar" class="calendar">${loading()}</div>
         <h2>Отзывы</h2>
         <div id="reviews">${loading()}</div>
       </article>
@@ -345,39 +347,157 @@ async function listingScreen(id) {
 
   loadReviews(listing.id);
   bindGallery();
-  if (canBook) bindBookingForm(listing);
+  const calendar = loadCalendar(listing.id, canBook);
+  if (canBook) bindBookingForm(listing, calendar);
   if (isOwner) bindOwnerPanel(listing);
 }
 
 function bookingForm() {
-  const start = addDays(todayIso(), 7);
   return `
     <form id="booking-form" class="stack">
-      <label>Заезд <input name="start_date" type="date" min="${todayIso()}" value="${start}" required></label>
-      <label>Выезд <input name="end_date" type="date" min="${addDays(todayIso(), 1)}" value="${addDays(start, 3)}" required></label>
+      <p id="booking-dates" class="muted">Выберите в календаре день заезда, потом день выезда.</p>
       <p id="booking-total" class="total"></p>
-      <button class="button" type="submit">Забронировать</button>
+      <button class="button" type="submit" disabled>Забронировать</button>
     </form>`;
 }
 
-function bindBookingForm(listing) {
+function bindBookingForm(listing, calendar) {
   const form = document.getElementById("booking-form");
+  const dates = document.getElementById("booking-dates");
   const total = document.getElementById("booking-total");
-  const updateTotal = () => {
-    const nights = daysBetween(form.start_date.value, form.end_date.value);
-    total.textContent = nights > 0 ? `${nights} ноч. × ${money(listing.price)} = ${money(nights * Number(listing.price))}` : "Выберите даты";
+  const button = form.querySelector("button");
+  let selection = { start: null, end: null };
+  calendar.onChange = (start, end) => {
+    selection = { start, end };
+    if (start && end) {
+      const nights = daysBetween(start, end);
+      dates.textContent = `${formatDate(start)} → ${formatDate(end)}`;
+      total.textContent = `${nights} ноч. × ${money(listing.price)} = ${money(nights * Number(listing.price))}`;
+    } else {
+      dates.textContent = start ? `Заезд ${formatDate(start)} — теперь выберите день выезда.` : "Выберите в календаре день заезда, потом день выезда.";
+      total.textContent = "";
+    }
+    button.disabled = !(start && end);
   };
-  form.addEventListener("input", updateTotal);
-  updateTotal();
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const ok = await act(
-      form.querySelector("button"),
-      () => api.book({ listing_id: listing.id, start_date: form.start_date.value, end_date: form.end_date.value }),
+      button,
+      () => api.book({ listing_id: listing.id, start_date: selection.start, end_date: selection.end }),
       "Бронь создана и ждёт подтверждения хозяина",
     );
     if (ok) window.location.hash = "#/bookings";
+    else calendar.reload();  // someone may have taken these dates meanwhile
   });
+}
+
+// ---------- booking calendar ----------
+
+const WEEKDAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+const monthStart = (iso) => `${iso.slice(0, 7)}-01`;
+const addMonths = (firstOfMonth, months) => {
+  const date = new Date(`${firstOfMonth}T00:00:00`);
+  date.setMonth(date.getMonth() + months);
+  return isoDate(date);
+};
+
+// Two months of occupied and free nights. With `selectable`, a click picks
+// the check-in, the next one the check-out; a stay can't cover an occupied
+// night (leaving on someone's check-in day is fine, as on the server).
+function loadCalendar(listingId, selectable) {
+  const box = document.getElementById("calendar");
+  const calendar = { onChange: () => {}, reload: () => fetchAndRender() };
+  let info = null;
+  let nights = new Set();
+  let month = monthStart(todayIso());
+  let start = null;
+  let end = null;
+
+  const isFree = (from, to) => {
+    for (let day = from; day < to; day = addDays(day, 1)) if (nights.has(day)) return false;
+    return true;
+  };
+  const canCheckIn = (day) => day >= info.from_date && day <= info.last_check_in && !nights.has(day);
+  const canCheckOut = (day) => start && day > start && daysBetween(start, day) <= info.max_nights && isFree(start, day);
+
+  const dayCell = (day) => {
+    const classes = ["calendar__day"];
+    const outside = day < info.from_date || day > info.to_date;
+    if (outside) classes.push("calendar__day--past");
+    else if (nights.has(day)) classes.push("calendar__day--booked");
+    if (day === start || day === end) classes.push("calendar__day--selected");
+    else if (start && end && day > start && day < end) classes.push("calendar__day--range");
+    const clickable = selectable && !outside && (canCheckIn(day) || canCheckOut(day));
+    return `<button type="button" class="${classes.join(" ")}" data-day="${day}" ${clickable ? "" : "disabled"}>${Number(day.slice(8))}</button>`;
+  };
+
+  const monthGrid = (first) => {
+    const name = new Date(`${first}T00:00:00`).toLocaleDateString("ru-RU", { month: "long", year: "numeric" });
+    const title = name[0].toUpperCase() + name.slice(1);
+    const blanks = (new Date(`${first}T00:00:00`).getDay() + 6) % 7;  // Monday first
+    const days = [];
+    for (let day = first; day < addMonths(first, 1); day = addDays(day, 1)) days.push(dayCell(day));
+    return `
+      <div class="calendar__month">
+        <div class="calendar__title">${title}</div>
+        <div class="calendar__grid">
+          ${WEEKDAYS.map((name) => `<span class="calendar__weekday">${name}</span>`).join("")}
+          ${"<span></span>".repeat(blanks)}${days.join("")}
+        </div>
+      </div>`;
+  };
+
+  const render = () => {
+    const first = monthStart(info.from_date);
+    const last = addMonths(monthStart(info.to_date), -1);
+    box.innerHTML = `
+      <div class="calendar__nav">
+        <button type="button" class="button button--ghost" data-month="-1" ${month <= first ? "disabled" : ""}>‹</button>
+        <button type="button" class="button button--ghost" data-month="1" ${month >= last ? "disabled" : ""}>›</button>
+      </div>
+      <div class="calendar__months">${monthGrid(month)}${monthGrid(addMonths(month, 1))}</div>
+      <div class="calendar__legend">
+        <span><i class="calendar__swatch"></i> свободно</span>
+        <span><i class="calendar__swatch calendar__swatch--booked"></i> занято</span>
+        ${selectable ? '<span><i class="calendar__swatch calendar__swatch--selected"></i> ваш выбор</span>' : ""}
+      </div>`;
+  };
+
+  box.addEventListener("click", (event) => {
+    const nav = event.target.closest("[data-month]");
+    if (nav) {
+      month = addMonths(month, Number(nav.dataset.month));
+      render();
+      return;
+    }
+    const cell = event.target.closest("[data-day]");
+    if (!cell || cell.disabled) return;
+    const day = cell.dataset.day;
+    if (start && !end && canCheckOut(day)) end = day;
+    else if (canCheckIn(day)) [start, end] = [day, null];
+    calendar.onChange(start, end);
+    render();
+  });
+
+  async function fetchAndRender() {
+    try {
+      info = await api.bookedDates(listingId);
+    } catch (error) {
+      box.innerHTML = empty(errorText(error));
+      return;
+    }
+    nights = new Set();
+    for (const period of info.periods) {
+      for (let day = period.start_date; day < period.end_date; day = addDays(day, 1)) nights.add(day);
+    }
+    // A reload may have made the current choice impossible.
+    if (start && (!canCheckIn(start) || (end && !isFree(start, end)))) [start, end] = [null, null];
+    calendar.onChange(start, end);
+    render();
+  }
+
+  fetchAndRender();
+  return calendar;
 }
 
 function gallery(photos) {

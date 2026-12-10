@@ -147,6 +147,8 @@ export const api = {
 
   // reservations
   book: (payload) => request("POST", "/reservations/", { body: payload }),
+  bookedDates: (listingId) =>
+    request("GET", "/reservations/booked-dates/", { query: { listing_id: listingId } }),
   myBookings: (query) => request("GET", "/reservations/my/", { query }),
   incoming: (query) => request("GET", "/reservations/incoming/", { query }),
   setBookingStatus: (id, status) =>

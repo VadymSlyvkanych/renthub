@@ -1,6 +1,6 @@
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -9,6 +9,8 @@ from apps.common.openapi import PAGINATION_PARAMETERS, error_responses, paginate
 from apps.common.paginators import paginated_response
 from apps.common.permissions import HasPermission, IsLessor
 from apps.reservations.serializers import (
+    BookedDatesQuerySerializer,
+    BookedDatesSerializer,
     IncomingReservationsQuerySerializer,
     MyReservationsQuerySerializer,
     ReservationCreateSerializer,
@@ -113,3 +115,27 @@ class ReservationStatusController(APIView):
             request.user, pk, serializer.validated_data["status"]
         )
         return Response(ReservationSerializer(reservation).data)
+
+
+class BookedDatesController(APIView):
+    """GET /api/v1/reservations/booked-dates/?listing_id=... - occupied periods (public)"""
+
+    permission_classes = [AllowAny]
+
+    @extend_schema(
+        tags=["reservations"],
+        operation_id="reservations_booked_dates",
+        summary="Occupied dates of a listing (booking calendar)",
+        description=(
+            "Periods held by bookings (confirmed, checked in, or requests still waiting for "
+            "an answer), from today to the last possible check-out. end_date is the "
+            "check-out day: free for a new check-in. Hidden listings: owner only."
+        ),
+        parameters=[BookedDatesQuerySerializer],
+        responses={200: BookedDatesSerializer, **error_responses(400, 404)},
+    )
+    def get(self, request: Request) -> Response:
+        query = BookedDatesQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        data = ReservationService().booked_dates(query.validated_data["listing_id"], request.user)
+        return Response(BookedDatesSerializer(data).data)

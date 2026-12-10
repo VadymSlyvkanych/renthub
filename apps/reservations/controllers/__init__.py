@@ -1,4 +1,5 @@
 from apps.reservations.controllers.reservation_controllers import (
+    BookedDatesController,
     IncomingReservationsController,
     MyReservationsController,
     ReservationCreateController,
@@ -7,6 +8,7 @@ from apps.reservations.controllers.reservation_controllers import (
 )
 
 __all__ = [
+    "BookedDatesController",
     "IncomingReservationsController",
     "MyReservationsController",
     "ReservationCreateController",

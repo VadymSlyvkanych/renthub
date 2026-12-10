@@ -70,3 +70,24 @@ class ReservationSerializer(serializers.ModelSerializer):
     def get_has_review(self, obj: Reservation) -> bool:
         # Annotated by ReservationRepository; a just-created reservation has no review.
         return bool(getattr(obj, "has_review", False))
+
+
+class BookedDatesQuerySerializer(serializers.Serializer):
+    listing_id = serializers.IntegerField(min_value=1)
+
+
+class BookedPeriodSerializer(serializers.Serializer):
+    # start_date: first occupied night; end_date: check-out day (free for a new check-in).
+    start_date = serializers.DateField()
+    end_date = serializers.DateField()
+
+
+class BookedDatesSerializer(serializers.Serializer):
+    """Output DTO of the booking calendar."""
+
+    listing_id = serializers.IntegerField()
+    from_date = serializers.DateField()
+    to_date = serializers.DateField()
+    last_check_in = serializers.DateField()
+    max_nights = serializers.IntegerField()
+    periods = BookedPeriodSerializer(many=True)

@@ -73,6 +73,25 @@ class ReservationService:
 
     # ---------- reading ----------
 
+    def booked_dates(self, listing_id: int, user: User | AnonymousUser) -> dict:
+        """Occupied periods of a listing for the booking calendar: from today
+        to the last possible check-out (MAX_ADVANCE_DAYS + MAX_NIGHTS).
+        Uses the same "holds its dates" rule as the overlap check, so the
+        calendar and booking agree. Hidden listings: owner only (else 404)."""
+        listing = self.listing_service.get_visible(listing_id, user)
+        today = timezone.localdate()
+        until = today + timedelta(days=MAX_ADVANCE_DAYS + MAX_NIGHTS)
+        return {
+            "listing_id": listing.pk,
+            "from_date": today,
+            "to_date": until,
+            # The rules a calendar needs to offer only bookable dates
+            # (the server checks them again when booking).
+            "last_check_in": today + timedelta(days=MAX_ADVANCE_DAYS),
+            "max_nights": MAX_NIGHTS,
+            "periods": self.repository.booked_periods(listing.pk, today, until),
+        }
+
     def get_for_participant(self, pk: int, user: User | AnonymousUser) -> Reservation:
         """A reservation is visible to its renter and to the listing owner only."""
         reservation = self.repository.get_by_id(pk)

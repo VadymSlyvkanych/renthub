@@ -1,4 +1,6 @@
 from apps.reservations.serializers.reservation_serializers import (
+    BookedDatesQuerySerializer,
+    BookedDatesSerializer,
     IncomingReservationsQuerySerializer,
     MyReservationsQuerySerializer,
     ReservationCreateSerializer,
@@ -7,6 +9,8 @@ from apps.reservations.serializers.reservation_serializers import (
 )
 
 __all__ = [
+    "BookedDatesQuerySerializer",
+    "BookedDatesSerializer",
     "IncomingReservationsQuerySerializer",
     "MyReservationsQuerySerializer",
     "ReservationCreateSerializer",

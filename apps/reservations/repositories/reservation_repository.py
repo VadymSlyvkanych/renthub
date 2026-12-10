@@ -26,6 +26,16 @@ class ReservationRepository:
     def has_overlap(self, listing_id: int, start_date: date, end_date: date) -> bool:
         return Reservation.objects.overlapping(listing_id, start_date, end_date).exists()
 
+    def booked_periods(self, listing_id: int, start: date, end: date) -> list[dict[str, date]]:
+        """Periods of the listing's bookings that hold dates and touch [start, end].
+        Only the dates: who booked and the status stay private."""
+        return list(
+            Reservation.objects.holding()
+            .filter(listing_id=listing_id, end_date__gt=start, start_date__lte=end)
+            .order_by("start_date", "id")
+            .values("start_date", "end_date")
+        )
+
     def create(
         self,
         listing: Listing,
