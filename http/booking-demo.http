@@ -1,0 +1,114 @@
+# Живой показ бронирования (слайд «Проверим бронирование вживую») для REST Client (humao).
+#
+# Перед показом пересоздайте демо-данные: заявка-«занятые даты» живёт только 48 часов.
+#   локально:  docker compose exec web python manage.py seed --reset
+#   на AWS:    sudo docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -T web python manage.py seed --reset
+#
+# Нажимайте «Send Request» по порядку, сверху вниз. Токены, id и даты подставляются
+# из предыдущих ответов сами. Повторный прогон — снова после seed --reset.
+#
+# Объявление: «Sunny loft in Kreuzberg», хозяйка — anna. Гостья sophie уже оставила
+# заявку на эти даты (через 7 дней, 3 ночи) — она и держит даты.
+
+# Локально (Docker или runserver):
+@host = http://localhost:8000
+# Сервер на AWS (раскомментируйте и подставьте текущий адрес):
+# @host = https://<ip-через-дефисы>.sslip.io
+@api = {{host}}/api/v1
+@password = Demo-Pass-2026
+
+###############################################################################
+# Подготовка: находим объявление и смотрим, какие даты уже заняты
+###############################################################################
+
+# @name loft
+GET {{api}}/listings/?search=sunny loft
+
+###
+@listing = {{loft.response.body.$.results[0].id}}
+
+### Занятые даты объявления: в ответе periods — от start_date до end_date (день выезда)
+# @name busy
+GET {{api}}/reservations/booked-dates/?listing_id={{listing}}
+
+###############################################################################
+# Шаг 1. Вхожу как гость -> 200, сервер выдаёт JWT-токены (access и refresh)
+###############################################################################
+
+# @name guest
+POST {{api}}/auth/login/
+Content-Type: application/json
+
+{"login": "lena", "password": "{{password}}"}
+
+###############################################################################
+# Шаг 2. Бронирую уже занятые даты -> 409 DATE_IS_OCCUPIED
+# Даты берутся из ответа booked-dates: ровно тот период, который держит заявка sophie.
+###############################################################################
+
+POST {{api}}/reservations/
+Authorization: Bearer {{guest.response.body.$.access}}
+Content-Type: application/json
+
+{
+  "listing_id": {{listing}},
+  "start_date": "{{busy.response.body.$.periods[0].start_date}}",
+  "end_date": "{{busy.response.body.$.periods[0].end_date}}"
+}
+
+### Частичное пересечение: заезд за 2 дня до занятых дат, выезд в их середине -> 409
+# (занято 18–20 декабря: бронь 16→19 задевает ночь 18-го)
+POST {{api}}/reservations/
+Authorization: Bearer {{guest.response.body.$.access}}
+Content-Type: application/json
+
+{
+  "listing_id": {{listing}},
+  "start_date": "{{$localDatetime 'YYYY-MM-DD' 5 d}}",
+  "end_date": "{{$localDatetime 'YYYY-MM-DD' 8 d}}"
+}
+
+###############################################################################
+# Шаг 3. Заезжаю в день, когда другой гость выезжает -> 201
+# start_date = end_date занятого периода: стык в стык — это не пересечение.
+# Бронь создаётся со статусом PENDING и ждёт ответа хозяйки.
+###############################################################################
+
+# @name booking
+POST {{api}}/reservations/
+Authorization: Bearer {{guest.response.body.$.access}}
+Content-Type: application/json
+
+{
+  "listing_id": {{listing}},
+  "start_date": "{{busy.response.body.$.periods[0].end_date}}",
+  "end_date": "{{$localDatetime 'YYYY-MM-DD' 14 d}}"
+}
+
+### Календарь теперь показывает два периода подряд: заявка sophie и новая бронь
+GET {{api}}/reservations/booked-dates/?listing_id={{listing}}
+
+###############################################################################
+# Шаг 4. Вхожу как хозяйка (anna) и подтверждаю бронь -> 200, статус CONFIRMED
+###############################################################################
+
+# @name host
+POST {{api}}/auth/login/
+Content-Type: application/json
+
+{"login": "anna", "password": "{{password}}"}
+
+### Входящие заявки хозяйки: новая бронь здесь, в available_actions — CONFIRMED и REJECTED
+GET {{api}}/reservations/incoming/?status=PENDING
+Authorization: Bearer {{host.response.body.$.access}}
+
+### Подтверждаю -> 200
+PATCH {{api}}/reservations/{{booking.response.body.$.id}}/status/
+Authorization: Bearer {{host.response.body.$.access}}
+Content-Type: application/json
+
+{"status": "CONFIRMED"}
+
+### Гостья видит свою бронь уже подтверждённой: status = CONFIRMED
+GET {{api}}/reservations/{{booking.response.body.$.id}}/
+Authorization: Bearer {{guest.response.body.$.access}}
