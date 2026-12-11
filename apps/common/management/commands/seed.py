@@ -310,6 +310,9 @@ class Command(BaseCommand):
         Reservation.objects.filter(user__in=demo_users).delete()
         demo_listings.delete()  # addresses and views cascade
         SearchQuery.objects.filter(user__in=demo_users).delete()
+        # Searches made without logging in belong to nobody: clear them too, so the
+        # "popular searches" of a demo start from the seeded phrases only.
+        SearchQuery.objects.filter(user__isnull=True).delete()
         ListingView.objects.filter(user__in=demo_users).delete()
         demo_users.delete()
 

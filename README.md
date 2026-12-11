@@ -20,7 +20,7 @@ for development), Docker Compose, Caddy (HTTPS), AWS EC2, uv, pytest, ruff.
   Each booking tells the client which actions are available right now.
 - Reviews and ratings: guests of confirmed stays, from the check-out day, once per booking.
 - Analytics: listing views, search history, popular listings and searches.
-- Swagger docs, unified JSON errors, rate limiting, 756 tests (run on SQLite and MySQL), demo data
+- Swagger docs, unified JSON errors, rate limiting, 759 tests (run on SQLite and MySQL), demo data
   with real photos, an installable web client (PWA), one-command deployment to AWS.
 
 ## Project layout
@@ -261,7 +261,8 @@ service as real ones. The data is deterministic: every run creates the same set.
 
 `--reset` recreates it. Dates are relative to the day of seeding, and pending requests expire
 48 hours later: **run `seed --reset` before a demo**. Only users `@demo.example.com` and their
-data are touched (the admin and other users stay). Password for all: `Demo-Pass-2026`; log in
+data are touched (the admin and other users stay), plus searches made without logging in, so
+the popular searches start from the seeded ones. Password for all: `Demo-Pass-2026`; log in
 with the username or the email.
 
 | Username | Role | Try |

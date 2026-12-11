@@ -65,6 +65,18 @@ def test_seed_reset_recreates_and_keeps_other_data(user_factory, listing_factory
     assert Listing.objects.count() == len(LISTINGS) + GENERATED_LISTINGS + 1
 
 
+def test_seed_reset_clears_anonymous_searches_only(user_factory):
+    own_user = user_factory(email="real@example.com")
+    _seed()
+    SearchQuery.objects.create(user=None, query="anonymous phrase")
+    SearchQuery.objects.create(user=own_user, query="real user phrase")
+
+    _seed("--reset")
+
+    assert not SearchQuery.objects.filter(query="anonymous phrase").exists()
+    assert SearchQuery.objects.filter(user=own_user, query="real user phrase").exists()
+
+
 def test_seeded_bookings_do_not_overlap():
     _seed()
 
