@@ -1,17 +1,17 @@
-# RentHub API demo — for the REST Client extension (Cursor / VS Code).
-# Click "Send Request" above each request, top to bottom. Tokens and ids are
-# taken from earlier responses automatically; dates are relative to today.
-# Run `python manage.py seed --reset` first (the scenario uses the demo data).
+# Демо-сценарий RentHub API для расширения REST Client (humao) в Cursor / VS Code.
+# Нажимайте «Send Request» над каждым запросом по порядку, сверху вниз. Токены и id
+# подставляются из предыдущих ответов автоматически, даты считаются от сегодняшнего дня.
+# Сначала выполните `python manage.py seed --reset`: сценарий использует демо-данные.
 
-# Local Docker / runserver:
+# Локально (Docker или runserver):
 @host = http://localhost:8000
-# AWS (uncomment and set the current address):
-# @host = https://63-189-190-223.sslip.io
+# Сервер на AWS (раскомментируйте и подставьте текущий адрес):
+# @host = https://<ip-через-дефисы>.sslip.io
 @api = {{host}}/api/v1
 @password = Demo-Pass-2026
 
 ###############################################################################
-# 1. Auth: login with the username (or the email) -> JWT tokens
+# 1. Вход: по логину (или email) -> два JWT-токена
 ###############################################################################
 
 # @name lena
@@ -20,42 +20,42 @@ Content-Type: application/json
 
 {"login": "lena", "password": "{{password}}"}
 
-### Wrong password -> 401 INVALID_CREDENTIALS (same answer for an unknown user)
+### Неверный пароль -> 401 INVALID_CREDENTIALS (такой же ответ для несуществующего пользователя)
 POST {{api}}/auth/login/
 Content-Type: application/json
 
 {"login": "lena", "password": "wrong-password"}
 
-### Without a token -> 401
+### Без токена -> 401
 GET {{api}}/reservations/my/
 
 ###############################################################################
-# 2. Search: one search box for words and places
+# 2. Поиск: одна строка для слов и мест
 ###############################################################################
 
 # @name search
 GET {{api}}/listings/?search=sunny loft&ordering=-price
 
-### Words and a federal state together
+### Слова и федеральная земля вместе
 GET {{api}}/listings/?search=balcony bayern
 
-### Filters: price, rooms, type, federal state; invalid range -> 400
+### Фильтры: цена, комнаты, тип, земля; неверный диапазон -> 400
 GET {{api}}/listings/?price_min=150&price_max=50
 
 ###
 @listing = {{search.response.body.$.results[0].id}}
 
-### Listing details: photos, rating, views, locked_fields
+### Карточка объявления: фото, рейтинг, просмотры, locked_fields
 GET {{api}}/listings/{{listing}}/
 
-### Occupancy calendar: occupied periods (dates only)
+### Календарь занятости: занятые периоды (только даты)
 GET {{api}}/reservations/booked-dates/?listing_id={{listing}}
 
 ###############################################################################
-# 3. Booking: overlap is refused, back-to-back is fine
+# 3. Бронирование: пересечение запрещено, стык в стык можно
 ###############################################################################
 
-### Overlaps a request already holding these nights -> 409 DATE_IS_OCCUPIED
+### Пересекается с заявкой, которая уже держит эти ночи -> 409 DATE_IS_OCCUPIED
 POST {{api}}/reservations/
 Authorization: Bearer {{lena.response.body.$.access}}
 Content-Type: application/json
@@ -66,7 +66,7 @@ Content-Type: application/json
   "end_date": "{{$localDatetime 'YYYY-MM-DD' 9 d}}"
 }
 
-### Check-in on the day the other guest checks out -> 201 (PENDING)
+### Заезд в день выезда другого гостя -> 201 (PENDING, ждёт ответа хозяйки)
 # @name booking
 POST {{api}}/reservations/
 Authorization: Bearer {{lena.response.body.$.access}}
@@ -78,7 +78,7 @@ Content-Type: application/json
   "end_date": "{{$localDatetime 'YYYY-MM-DD' 13 d}}"
 }
 
-### Validation: dates in the past -> 400 DATE_IN_PAST
+### Проверка: даты в прошлом -> 400 DATE_IN_PAST
 POST {{api}}/reservations/
 Authorization: Bearer {{lena.response.body.$.access}}
 Content-Type: application/json
@@ -89,7 +89,7 @@ Content-Type: application/json
   "end_date": "{{$localDatetime 'YYYY-MM-DD' -1 d}}"
 }
 
-### The renter can't confirm her own booking -> 403 STATUS_NOT_ALLOWED_FOR_ROLE
+### Гостья не может сама подтвердить свою бронь -> 403 STATUS_NOT_ALLOWED_FOR_ROLE
 PATCH {{api}}/reservations/{{booking.response.body.$.id}}/status/
 Authorization: Bearer {{lena.response.body.$.access}}
 Content-Type: application/json
@@ -97,7 +97,7 @@ Content-Type: application/json
 {"status": "CONFIRMED"}
 
 ###############################################################################
-# 4. The lessor (anna owns the listing) answers
+# 4. Отвечает хозяйка объявления (anna)
 ###############################################################################
 
 # @name anna
@@ -106,25 +106,25 @@ Content-Type: application/json
 
 {"login": "anna", "password": "{{password}}"}
 
-### Incoming bookings, pending first; available_actions = buttons to show
+### Входящие брони, новые заявки первыми; available_actions — какие кнопки показать
 GET {{api}}/reservations/incoming/?status=PENDING
 Authorization: Bearer {{anna.response.body.$.access}}
 
-### Confirm -> 200 CONFIRMED
+### Подтвердить -> 200 CONFIRMED
 PATCH {{api}}/reservations/{{booking.response.body.$.id}}/status/
 Authorization: Bearer {{anna.response.body.$.access}}
 Content-Type: application/json
 
 {"status": "CONFIRMED"}
 
-### Check-in before the check-in day -> 400 CHECK_IN_TOO_EARLY
+### Заселение раньше дня заезда -> 400 CHECK_IN_TOO_EARLY
 PATCH {{api}}/reservations/{{booking.response.body.$.id}}/status/
 Authorization: Bearer {{anna.response.body.$.access}}
 Content-Type: application/json
 
 {"status": "CHECKED_IN"}
 
-### Someone else's booking is invisible -> 404 (tom is not part of it)
+### Чужая бронь не видна -> 404 (tom к ней не относится)
 # @name tom
 POST {{api}}/auth/login/
 Content-Type: application/json
@@ -136,15 +136,15 @@ GET {{api}}/reservations/{{booking.response.body.$.id}}/
 Authorization: Bearer {{tom.response.body.$.access}}
 
 ###############################################################################
-# 5. Reviews: only after a confirmed stay, from the check-out day
+# 5. Отзывы: только после подтверждённого проживания, с дня выезда
 ###############################################################################
 
 # @name toms
 GET {{api}}/reservations/my/?state=completed
 Authorization: Bearer {{tom.response.body.$.access}}
 
-### Review the finished stay that has can_review = true -> 201
-# (if the id below is not filled in, copy the id of that booking from the list above)
+### Отзыв о завершённом проживании с can_review = true -> 201
+# (если id ниже не подставился, скопируйте id этой брони из списка выше)
 POST {{api}}/reviews/
 Authorization: Bearer {{tom.response.body.$.access}}
 Content-Type: application/json
@@ -155,7 +155,7 @@ Content-Type: application/json
   "comment": "Lovely place, would stay again."
 }
 
-### Reviewing a future stay -> 400 STAY_NOT_FINISHED
+### Отзыв о будущем проживании -> 400 STAY_NOT_FINISHED
 POST {{api}}/reviews/
 Authorization: Bearer {{lena.response.body.$.access}}
 Content-Type: application/json
@@ -163,10 +163,10 @@ Content-Type: application/json
 {"reservation_id": {{booking.response.body.$.id}}, "rating": 5, "comment": "Too early"}
 
 ###############################################################################
-# 6. Listings of the lessor: photos, locked fields
+# 6. Объявления хозяйки: фото и заблокированные поля
 ###############################################################################
 
-### Upload a photo (multipart, the only non-JSON endpoint) -> 201
+### Загрузка фото (multipart — единственный эндпоинт не на JSON) -> 201
 POST {{api}}/listings/{{listing}}/photos/
 Authorization: Bearer {{anna.response.body.$.access}}
 Content-Type: multipart/form-data; boundary=RentHubBoundary
@@ -178,14 +178,14 @@ Content-Type: image/jpeg
 < ../apps/common/management/demo_photos/living/pexels-4857757.jpg
 --RentHubBoundary--
 
-### The listing has bookings: address can't change -> 409 LISTING_FIELDS_LOCKED
+### У объявления есть брони: адрес менять нельзя -> 409 LISTING_FIELDS_LOCKED
 PATCH {{api}}/listings/{{listing}}/
 Authorization: Bearer {{anna.response.body.$.access}}
 Content-Type: application/json
 
 {"address": {"city": "München"}}
 
-### ...but the price can -> 200
+### ...а цену можно -> 200
 PATCH {{api}}/listings/{{listing}}/
 Authorization: Bearer {{anna.response.body.$.access}}
 Content-Type: application/json
@@ -193,11 +193,11 @@ Content-Type: application/json
 {"price": "99.00"}
 
 ###############################################################################
-# 7. Analytics
+# 7. Аналитика
 ###############################################################################
 
-### Most frequent searches
+### Самые частые поисковые запросы
 GET {{api}}/analytics/popular-searches/
 
-### Most viewed listings
+### Самые просматриваемые объявления
 GET {{api}}/analytics/popular-listings/
