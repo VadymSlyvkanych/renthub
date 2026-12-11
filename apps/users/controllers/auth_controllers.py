@@ -30,6 +30,10 @@ class LoginController(APIView):
     @extend_schema(
         tags=["auth"],
         summary="Log in with email and password",
+        description=(
+            "`login` is the email or the username. Returns an access token, a refresh token and "
+            "the user."
+        ),
         request=LoginSerializer,
         responses={200: LoginResponseSerializer, **error_responses(400, 401, 429)},
         auth=[],
@@ -41,7 +45,13 @@ class LoginController(APIView):
         return Response(LoginResponseSerializer(result).data, status=status.HTTP_200_OK)
 
 
-@extend_schema(tags=["auth"], summary="Get a new access token (rotates the refresh token)")
+@extend_schema(
+    tags=["auth"],
+    summary="Get a new access token (rotates the refresh token)",
+    description=(
+        "Returns a new access token and a new refresh token; the old refresh token is blacklisted."
+    ),
+)
 class RefreshController(TokenRefreshView):
     """POST /api/v1/auth/refresh/ -> new access (and rotated refresh) token.
 
@@ -61,6 +71,7 @@ class LogoutController(APIView):
     @extend_schema(
         tags=["auth"],
         summary="Log out: revoke the refresh token",
+        description="The given refresh token is blacklisted and can't be used again.",
         request=LogoutSerializer,
         responses={204: None, **error_responses(400, 401)},
     )
@@ -79,6 +90,7 @@ class MeController(APIView):
     @extend_schema(
         tags=["auth"],
         summary="Current user",
+        description="The current user with their roles.",
         responses={200: UserSerializer, **error_responses(401)},
     )
     def get(self, request: Request) -> Response:

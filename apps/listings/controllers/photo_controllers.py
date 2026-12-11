@@ -65,6 +65,10 @@ class ListingPhotoOrderController(_OwnListingPhotosMixin, APIView):
     @extend_schema(
         tags=["listings"],
         summary="Reorder photos of own listing",
+        description=(
+            "Owner only. `photo_ids` lists every photo of the listing exactly once; the first one "
+            "becomes the cover."
+        ),
         request=ListingPhotoOrderSerializer,
         responses={200: ListingPhotoSerializer(many=True), **error_responses(400, 401, 403, 404)},
     )
@@ -82,6 +86,7 @@ class ListingPhotoDetailController(_OwnListingPhotosMixin, APIView):
     @extend_schema(
         tags=["listings"],
         summary="Delete a photo of own listing",
+        description="Owner only. The file is deleted too.",
         responses={204: None, **error_responses(401, 403, 404)},
     )
     def delete(self, request: Request, pk: int, photo_id: int) -> Response:

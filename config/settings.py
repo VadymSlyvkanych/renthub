@@ -153,7 +153,7 @@ REST_FRAMEWORK = {
     ),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticatedOrReadOnly",),
     "DEFAULT_PAGINATION_CLASS": "apps.common.paginators.DefaultPagination",
-    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "DEFAULT_SCHEMA_CLASS": "apps.common.openapi.auto_schema.AutoSchema",
     # JSON-only API. Form/multipart parsing is disabled on purpose: with form data
     # DRF treats a missing boolean as False (HTML checkbox semantics), which could
     # e.g. silently hide a listing on an empty PATCH /availability/ request.

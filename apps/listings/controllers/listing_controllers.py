@@ -37,6 +37,11 @@ class ListingListCreateController(APIView):
         tags=["listings"],
         operation_id="listings_list",
         summary="Search active listings (filters, ordering, pagination)",
+        description=(
+            "Public. Only active listings. `search` looks for every word in the title, "
+            "description, city, district and federal state name; filters and ordering can be "
+            "combined."
+        ),
         parameters=[ListingFilterSerializer, *LISTING_PAGINATION_PARAMETERS],
         responses={200: paginated(ListingSerializer), **error_responses(400)},
         auth=[],
@@ -56,6 +61,10 @@ class ListingListCreateController(APIView):
     @extend_schema(
         tags=["listings"],
         summary="Create a listing (Lessor)",
+        description=(
+            "Needs the Lessor role (permission `listings.add_listing`). The address is created "
+            "together with the listing."
+        ),
         request=ListingWriteSerializer,
         responses={201: ListingDetailSerializer, **error_responses(400, 401, 403)},
     )
@@ -87,6 +96,10 @@ class ListingDetailController(APIView):
         tags=["listings"],
         operation_id="listings_detail",
         summary="Listing details (records a view)",
+        description=(
+            "Public. A hidden listing is visible to its owner only (others get 404). Every view "
+            "is counted, except the owner's."
+        ),
         responses={200: ListingDetailSerializer, **error_responses(404)},
         auth=[],
     )
@@ -114,6 +127,10 @@ class ListingDetailController(APIView):
     @extend_schema(
         tags=["listings"],
         summary="Delete own listing (only if it was never booked)",
+        description=(
+            "Owner only. A listing with bookings can't be deleted (409 LISTING_HAS_RESERVATIONS): "
+            "hide it instead."
+        ),
         responses={204: None, **error_responses(401, 403, 404, 409)},
     )
     def delete(self, request: Request, pk: int) -> Response:
@@ -129,6 +146,10 @@ class ListingAvailabilityController(APIView):
     @extend_schema(
         tags=["listings"],
         summary="Show or hide own listing",
+        description=(
+            'Owner only. Body: `{"is_active": true|false}`. Hidden listings do not appear in '
+            "the search."
+        ),
         request=ListingAvailabilitySerializer,
         responses={200: ListingDetailSerializer, **error_responses(400, 401, 403, 404)},
     )
@@ -150,6 +171,7 @@ class MyListingsController(APIView):
     @extend_schema(
         tags=["listings"],
         summary="My listings, including hidden ones",
+        description="Listings of the current user, including hidden ones.",
         parameters=LISTING_PAGINATION_PARAMETERS,
         responses={200: paginated(ListingSerializer), **error_responses(401)},
     )

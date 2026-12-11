@@ -28,6 +28,11 @@ class ReservationCreateController(APIView):
     @extend_schema(
         tags=["reservations"],
         summary="Book a listing (Renter)",
+        description=(
+            "Needs the Renter role. Dates must not overlap a booking that holds them (409 "
+            "DATE_IS_OCCUPIED); check-in on another guest's check-out day is allowed. The booking "
+            "starts as PENDING."
+        ),
         request=ReservationCreateSerializer,
         responses={201: ReservationSerializer, **error_responses(400, 401, 403, 404, 409)},
     )
@@ -49,6 +54,7 @@ class MyReservationsController(APIView):
     @extend_schema(
         tags=["reservations"],
         summary="My bookings (active or completed)",
+        description="Own bookings: `?state=active` or `?state=completed`.",
         parameters=[MyReservationsQuerySerializer, *PAGINATION_PARAMETERS],
         responses={200: paginated(ReservationSerializer), **error_responses(400, 401)},
     )
@@ -69,6 +75,10 @@ class IncomingReservationsController(APIView):
     @extend_schema(
         tags=["reservations"],
         summary="Bookings of my listings, pending first (Lessor)",
+        description=(
+            "Bookings of the current user's listings, requests waiting for an answer first. "
+            "Filter with `?status=`."
+        ),
         parameters=[IncomingReservationsQuerySerializer, *PAGINATION_PARAMETERS],
         responses={200: paginated(ReservationSerializer), **error_responses(400, 401, 403)},
     )
@@ -90,6 +100,7 @@ class ReservationDetailController(APIView):
         tags=["reservations"],
         operation_id="reservations_detail",
         summary="Booking details (renter or listing owner)",
+        description="Visible to the guest and the listing owner only; others get 404.",
         responses={200: ReservationSerializer, **error_responses(401, 404)},
     )
     def get(self, request: Request, pk: int) -> Response:
@@ -108,6 +119,11 @@ class ReservationStatusController(APIView):
     @extend_schema(
         tags=["reservations"],
         summary="Change status: cancel (renter); confirm, reject, check in (lessor)",
+        description=(
+            "Guest: cancel (a confirmed booking no later than 2 days before check-in). Owner: "
+            "confirm or reject a pending request, check in during the stay, cancel before the "
+            "check-in day. An unanswered request past its deadline gives 409 RESERVATION_EXPIRED."
+        ),
         request=ReservationStatusSerializer,
         responses={200: ReservationSerializer, **error_responses(400, 401, 403, 404, 409)},
     )

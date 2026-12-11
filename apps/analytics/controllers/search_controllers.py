@@ -18,6 +18,7 @@ class PopularSearchesController(APIView):
     @extend_schema(
         tags=["analytics"],
         summary="Most frequent search phrases",
+        description="Public. Search phrases typed into the listing search, most frequent first.",
         parameters=PAGINATION_PARAMETERS,
         responses={200: paginated(PopularSearchSerializer)},
         auth=[],
@@ -35,6 +36,7 @@ class MySearchesController(APIView):
     @extend_schema(
         tags=["analytics"],
         summary="My search history, newest first",
+        description="Own search history: phrases from the listing search, newest first.",
         parameters=PAGINATION_PARAMETERS,
         responses={200: paginated(SearchQuerySerializer), **error_responses(401)},
     )

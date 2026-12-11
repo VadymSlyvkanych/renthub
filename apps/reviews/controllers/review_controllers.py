@@ -29,6 +29,7 @@ class ReviewListCreateController(APIView):
         tags=["reviews"],
         operation_id="reviews_list",
         summary="Reviews of a listing, newest first",
+        description="Public. Reviews of a hidden listing are visible to its owner only.",
         parameters=[ReviewListQuerySerializer, *PAGINATION_PARAMETERS],
         responses={200: paginated(ReviewSerializer), **error_responses(400, 404)},
         auth=[],
@@ -42,6 +43,10 @@ class ReviewListCreateController(APIView):
     @extend_schema(
         tags=["reviews"],
         summary="Review a finished stay (guest only)",
+        description=(
+            "Needs the Renter role. Only the guest of a confirmed booking, from the check-out "
+            "day, once per booking. The listing is taken from the booking."
+        ),
         request=ReviewCreateSerializer,
         responses={201: ReviewSerializer, **error_responses(400, 401, 403, 404)},
     )

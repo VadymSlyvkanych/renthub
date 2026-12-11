@@ -24,6 +24,10 @@ class RegisterController(APIView):
     @extend_schema(
         tags=["auth"],
         summary="Register (gets both roles: RENTER and LESSOR)",
+        description=(
+            "Email and password; the username is optional (made from the email if empty). The new "
+            "user gets both roles."
+        ),
         request=RegisterSerializer,
         responses={201: UserSerializer, **error_responses(400, 429)},
         auth=[],

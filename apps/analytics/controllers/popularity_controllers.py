@@ -23,6 +23,10 @@ class PopularListingsController(APIView):
     @extend_schema(
         tags=["analytics"],
         summary="Most viewed active listings",
+        description=(
+            "Public. Active listings, most viewed first (same as `GET "
+            "/listings/?ordering=-views_count`)."
+        ),
         parameters=LISTING_PAGINATION_PARAMETERS,
         responses={200: paginated(ListingSerializer)},
         auth=[],
