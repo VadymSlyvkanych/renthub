@@ -234,6 +234,30 @@ def test_owner_deletes_photo_and_its_file(
     assert not path.exists()
 
 
+def test_listing_folder_is_removed_with_its_last_photo(
+    owner_client, listing, django_capture_on_commit_callbacks
+):
+    first, second = _add_photos(listing, 2)
+    folder = stored_path(first).parent
+
+    with django_capture_on_commit_callbacks(execute=True):
+        owner_client.delete(photo_url(listing.id, first.id))
+    assert folder.is_dir()  # the second photo is still there
+
+    with django_capture_on_commit_callbacks(execute=True):
+        owner_client.delete(photo_url(listing.id, second.id))
+    assert not folder.exists()
+
+
+def test_deleting_listing_removes_its_photo_folder(listing, django_capture_on_commit_callbacks):
+    folder = stored_path(_add_photos(listing, 2)[0]).parent
+
+    with django_capture_on_commit_callbacks(execute=True):
+        listing.delete()
+
+    assert not folder.exists()
+
+
 def test_photo_of_another_listing_is_404(owner_client, listing, lessor, listing_factory):
     other_photo = _add_photos(listing_factory(owner=lessor), 1)[0]
 
