@@ -20,7 +20,7 @@ for development), Docker Compose, Caddy (HTTPS), AWS EC2, uv, pytest, ruff.
   Each booking tells the client which actions are available right now.
 - Reviews and ratings: guests of confirmed stays, from the check-out day, once per booking.
 - Analytics: listing views, search history, popular listings and searches.
-- Swagger docs, unified JSON errors, rate limiting, 755 tests (run on SQLite and MySQL), demo data
+- Swagger docs, unified JSON errors, rate limiting, 756 tests (run on SQLite and MySQL), demo data
   with real photos, an installable web client (PWA), one-command deployment to AWS.
 
 ## Project layout
