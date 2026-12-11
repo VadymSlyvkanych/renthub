@@ -20,7 +20,7 @@ for development), Docker Compose, Caddy (HTTPS), AWS EC2, uv, pytest, ruff.
   Each booking tells the client which actions are available right now.
 - Reviews and ratings: guests of confirmed stays, from the check-out day, once per booking.
 - Analytics: listing views, search history, popular listings and searches.
-- Swagger docs, unified JSON errors, rate limiting, 745 tests (run on SQLite and MySQL), demo data
+- Swagger docs, unified JSON errors, rate limiting, 753 tests (run on SQLite and MySQL), demo data
   with real photos, an installable web client (PWA), one-command deployment to AWS.
 
 ## Project layout
@@ -309,8 +309,6 @@ error (500) with its traceback. Levels: `LOG_LEVEL` (default `INFO`), `DJANGO_LO
 (default `ERROR`).
 
 ## Deploy to AWS EC2
-
-Live: `https://<server-ip-with-dashes>.sslip.io` (app at `/`, Swagger `/api/docs/`, admin `/admin/`).
 
 Production = the same Docker images plus `docker-compose.prod.yml`: **Caddy** in front
 terminates HTTPS (free Let's Encrypt certificate for a `*.sslip.io` name that points to the
