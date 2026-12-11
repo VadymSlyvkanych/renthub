@@ -40,7 +40,8 @@ class ListingListCreateController(APIView):
         description=(
             "Public. Only active listings. `search` looks for every word in the title, "
             "description, city, district and federal state name; filters and ordering can be "
-            "combined."
+            "combined. The phrase is saved to the search history on the first page, unless "
+            "`save_search=false`."
         ),
         parameters=[ListingFilterSerializer, *LISTING_PAGINATION_PARAMETERS],
         responses={200: paginated(ListingSerializer), **error_responses(400)},

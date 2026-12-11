@@ -5,7 +5,7 @@ from django.db import transaction
 from django.db.models import ProtectedError, QuerySet
 
 from apps.analytics.services import SearchHistoryService, ViewTrackingService
-from apps.listings.constants.filter_constants import SEARCH
+from apps.listings.constants.filter_constants import SAVE_SEARCH, SEARCH
 from apps.listings.constants.listing_constants import LOCKED_ADDRESS_FIELDS, LOCKED_LISTING_FIELDS
 from apps.listings.errors import (
     ListingFieldsLockedError,
@@ -26,8 +26,9 @@ class ListingService:
         self, filters: dict[str, Any], user: User | AnonymousUser, is_first_page: bool
     ) -> QuerySet[Listing]:
         """Public search. A keyword search is saved to the search history once,
-        on its first page, so paging through results doesn't count it again."""
-        if is_first_page and filters.get(SEARCH):
+        on its first page, so paging through results doesn't count it again;
+        save_search=false skips it (the same search repeated with new filters)."""
+        if is_first_page and filters.get(SEARCH) and filters.get(SAVE_SEARCH, True):
             SearchHistoryService().record(filters[SEARCH], user)
         return self.list_public(filters)
 

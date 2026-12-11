@@ -9,6 +9,9 @@ ROOMS_MAX = "rooms_max"
 PROPERTY_TYPE = "property_type"
 FEDERAL_STATE = "federal_state"
 ORDERING = "ordering"
+# false: run the search without saving the phrase to the history (the client
+# repeats a search when filters change; only a search the user starts counts).
+SAVE_SEARCH = "save_search"
 
 SEARCH_MAX_LENGTH = 100
 LOCATION_MAX_LENGTH = 100

@@ -221,7 +221,9 @@ decide who may review. Listings include `avg_rating` (1 decimal, `null` without 
 
 Every `GET /listings/{id}/` is recorded as a view (anonymous visitors too; the owner's own
 views are not counted). Listings include `views_count`. A search (`?search=...`) is saved to
-the history on its first page only, normalized to lowercase with single spaces.
+the history on its first page only, normalized to lowercase with single spaces;
+`save_search=false` runs the search without saving it (the web client sends it when only the
+filters change).
 
 ### Data integrity
 

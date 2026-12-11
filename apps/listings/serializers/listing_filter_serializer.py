@@ -46,6 +46,11 @@ class ListingFilterSerializer(serializers.Serializer):
     ordering = serializers.ChoiceField(
         choices=params.ORDERING_CHOICES, required=False, default=params.DEFAULT_ORDERING
     )
+    save_search = serializers.BooleanField(
+        required=False,
+        default=True,
+        help_text="false: don't save the search phrase to the history",
+    )
 
     @classmethod
     def from_query_params(cls, query_params: QueryDict) -> "ListingFilterSerializer":

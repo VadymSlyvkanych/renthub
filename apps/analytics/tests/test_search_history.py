@@ -173,3 +173,16 @@ def test_phrase_longer_after_lowercasing_still_fits(api_client):
     assert response.status_code == 200
     stored = SearchQuery.objects.get().query
     assert len(stored) <= SearchQuery._meta.get_field("query").max_length
+
+
+def test_search_with_save_search_false_is_not_recorded(api_client):
+    response = api_client.get(LIST_URL, {"search": "balcony", "save_search": "false"})
+
+    assert response.status_code == 200
+    assert not SearchQuery.objects.exists()
+
+
+def test_save_search_true_is_recorded(api_client):
+    api_client.get(LIST_URL, {"search": "balcony", "save_search": "true"})
+
+    assert _queries() == ["balcony"]
