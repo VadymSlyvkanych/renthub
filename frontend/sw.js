@@ -1,7 +1,7 @@
 // Service worker: caches the app shell so the app opens offline / installs as a PWA.
 // Its scope is the whole site ("/"), but it handles ONLY the app page and its files:
 // /api/, /admin/, /static/, Swagger etc. always go straight to the server, uncached.
-const CACHE = "renthub-shell-v4";
+const CACHE = "renthub-shell-v5";
 const SHELL = [
   "/",
   "/app/css/styles.css",

@@ -226,12 +226,20 @@ async function searchScreen() {
       ordering: data.get("ordering"),
     };
   };
-  const apply = () => {
+  // Only a search the user starts (the button or a chip) goes to the search history;
+  // repeating it with other filters or coming back to this screen does not.
+  const apply = (saveSearch) => {
     searchState.filters = readFilters();
-    loadResults(true);
+    loadResults(true, saveSearch);
   };
-  searchForm.addEventListener("submit", (event) => { event.preventDefault(); apply(); });
-  filterForm.addEventListener("change", apply);
+  searchForm.addEventListener("submit", (event) => { event.preventDefault(); apply(true); });
+  filterForm.addEventListener("change", () => apply(false));
+  document.getElementById("popular").addEventListener("click", (event) => {
+    const chip = event.target.closest("[data-query]");
+    if (!chip) return;
+    searchForm.search.value = chip.dataset.query;
+    searchForm.requestSubmit();
+  });
   filterForm.querySelector("[data-action=reset]").addEventListener("click", () => {
     searchState.filters = { ordering: "-created_at" };
     searchScreen();
@@ -250,12 +258,6 @@ async function loadPopularSearches() {
     box.innerHTML = `<span class="muted">Часто ищут:</span>` + data.results
       .map((item) => `<button class="chip" data-query="${escapeHtml(item.query)}">${escapeHtml(item.query)} <small>${item.count}</small></button>`)
       .join("");
-    box.addEventListener("click", (event) => {
-      const chip = event.target.closest("[data-query]");
-      if (!chip) return;
-      document.querySelector("#search-form [name=search]").value = chip.dataset.query;
-      document.getElementById("search-form").requestSubmit();
-    });
   } catch {
     /* popular searches are optional */
   }
@@ -263,7 +265,7 @@ async function loadPopularSearches() {
 
 let resultsRequest = 0;  // only the latest search may update the list
 
-async function loadResults(reset) {
+async function loadResults(reset, saveSearch = false) {
   const results = document.getElementById("results");
   const more = document.getElementById("more");
   const request = ++resultsRequest;
@@ -271,13 +273,18 @@ async function loadResults(reset) {
   if (reset) results.innerHTML = loading();
   more.disabled = true;  // a second click would skip a page
   try {
-    const data = await api.listings({ ...searchState.filters, page: searchState.page });
+    const data = await api.listings({
+      ...searchState.filters,
+      page: searchState.page,
+      save_search: saveSearch ? undefined : "false",
+    });
     // A newer search has started, or the user has left the search screen.
     if (request !== resultsRequest || !results.isConnected) return;
     const cards = data.results.map(listingCard).join("");
     results.innerHTML = reset ? cards || empty("Ничего не найдено. Попробуйте изменить фильтры.") : results.innerHTML + cards;
     document.getElementById("results-count").textContent = `Найдено объявлений: ${data.count}`;
     more.hidden = !data.next;
+    if (saveSearch && searchState.filters.search) loadPopularSearches();  // show the new count
   } catch (error) {
     if (request !== resultsRequest || !results.isConnected) return;
     if (reset) {
